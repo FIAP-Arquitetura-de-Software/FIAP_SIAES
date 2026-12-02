@@ -12,7 +12,7 @@ class AtribuirMecanico:
     `EM_DIAGNOSTICO` (RF-16). As regras de quem pode atribuir ficam na `OrdemServico`.
 
     Sem `mecanico_id`, o Mecânico assume a OS para si; os demais perfis precisam informá-lo. O
-    perfil vem do cadastro do responsável, e não do token.
+    perfil é lido no cadastro do responsável, que pode ter mudado depois da emissão do token.
     """
 
     def __init__(self, ordens: OrdemServicoRepository, usuarios: UsuarioRepository):
