@@ -96,6 +96,19 @@ async def test_usuario_inexistente_responde_nao_encontrado(
     assert (await ordens.buscar_por_id(os_recebida.id)).status is StatusOS.RECEBIDA
 
 
+async def test_mecanico_sem_informar_o_mecanico_assume_a_os(
+    atribuir, ordens, usuarios, os_recebida
+):
+    mecanico = await _usuario(usuarios, PerfilUsuario.MECANICO)
+
+    await atribuir.executar(os_recebida.id, None, mecanico.id)
+
+    salva = await ordens.buscar_por_id(os_recebida.id)
+    assert salva.status is StatusOS.EM_DIAGNOSTICO
+    assert salva.mecanico_id == mecanico.id
+    assert salva.historico[-1].usuario_id == mecanico.id
+
+
 async def test_sem_mecanico_informado_e_recusado(atribuir, ordens, usuarios, os_recebida):
     gerente = await _usuario(usuarios, PerfilUsuario.GERENTE)
 

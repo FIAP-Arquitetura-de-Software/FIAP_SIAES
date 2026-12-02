@@ -270,9 +270,7 @@ async def atribuir_mecanico(
 ) -> OSResponse:
     """O Mecânico assume a OS, e o Gerente a atribui ao mecânico informado em `mecanico_id`. A OS
     passa de `RECEBIDA` para `EM_DIAGNOSTICO` (RF-16)."""
-    return await atribuir_mecanico_controller(
-        id, usuario.usuario_id, usuario.perfil, dados, atribuir
-    )
+    return await atribuir_mecanico_controller(id, usuario.usuario_id, dados, atribuir)
 
 
 @router.post(
