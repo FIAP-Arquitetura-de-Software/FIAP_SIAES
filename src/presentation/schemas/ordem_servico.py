@@ -1,10 +1,11 @@
+from __future__ import annotations
+
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from application.dtos.ordem_servico import DetalheDaOrdemServico, ResumoDaOrdemServico
 from domain.entities.ordem_servico import OrdemServico
 
 _MAIOR_INTEIRO = 2_147_483_647
@@ -43,6 +44,8 @@ class AbrirOSRequest(BaseModel):
     placa: str = Field(min_length=1, max_length=12, examples=["ABC1D23"])
     cliente: ClienteNovoRequest | None = None
     veiculo: VeiculoNovoRequest | None = None
+    servicos: list[IncluirServicoRequest] = Field(default_factory=list)
+    pecas: list[IncluirPecaRequest] = Field(default_factory=list)
 
 
 class OSResponse(BaseModel):
@@ -54,9 +57,11 @@ class OSResponse(BaseModel):
     atendente_id: UUID
     mecanico_id: UUID | None
     data_abertura: datetime
+    servicos: list[ItemServicoResponse]
+    pecas: list[ItemPecaResponse]
 
     @classmethod
-    def de_entidade(cls, os: OrdemServico) -> "OSResponse":
+    def de_entidade(cls, os: OrdemServico) -> OSResponse:
         return cls(
             id=os.id,
             numero=os.numero.valor,
@@ -66,6 +71,8 @@ class OSResponse(BaseModel):
             atendente_id=os.atendente_id,
             mecanico_id=os.mecanico_id,
             data_abertura=os.data_abertura,
+            servicos=_servicos_da_os(os),
+            pecas=_pecas_da_os(os),
         )
 
 
@@ -78,20 +85,6 @@ class OSResumoResponse(BaseModel):
     mecanico_nome: str | None
     data_abertura: datetime
     valor_total: Decimal | None
-
-    @classmethod
-    def de_resumo(cls, resumo: ResumoDaOrdemServico) -> "OSResumoResponse":
-        os = resumo.os
-        return cls(
-            id=os.id,
-            numero=os.numero.valor,
-            status=os.status.value,
-            cliente_nome=resumo.cliente.nome,
-            placa=resumo.veiculo.placa.valor,
-            mecanico_nome=resumo.mecanico.nome if resumo.mecanico else None,
-            data_abertura=os.data_abertura,
-            valor_total=os.orcamento.total.valor if os.orcamento else None,
-        )
 
 
 class ClienteResumo(BaseModel):
@@ -155,42 +148,6 @@ class OSDetalheResponse(BaseModel):
     estimativa_entrega: datetime | None
     historico: list[RegistroHistoricoResponse]
 
-    @classmethod
-    def de_detalhe(cls, detalhe: DetalheDaOrdemServico) -> "OSDetalheResponse":
-        os = detalhe.os
-        return cls(
-            id=os.id,
-            numero=os.numero.valor,
-            status=os.status.value,
-            data_abertura=os.data_abertura,
-            data_inicio_execucao=os.data_inicio_execucao,
-            data_finalizacao=os.data_finalizacao,
-            cliente=ClienteResumo(id=detalhe.cliente.id, nome=detalhe.cliente.nome),
-            veiculo=VeiculoResumo(
-                id=detalhe.veiculo.id,
-                placa=detalhe.veiculo.placa.valor,
-                marca=detalhe.veiculo.marca,
-                modelo=detalhe.veiculo.modelo,
-            ),
-            atendente_id=os.atendente_id,
-            mecanico_id=os.mecanico_id,
-            servicos=_servicos_da_os(os),
-            pecas=_pecas_da_os(os),
-            orcamento=_orcamento_da_os(os),
-            estimativa_entrega=detalhe.estimativa_entrega,
-            historico=[
-                RegistroHistoricoResponse(
-                    status_anterior=r.status_anterior.value if r.status_anterior else None,
-                    status_novo=r.status_novo.value,
-                    data_hora=r.data_hora,
-                    origem=r.origem.value,
-                    usuario_id=r.usuario_id,
-                    motivo=r.motivo,
-                )
-                for r in os.historico
-            ],
-        )
-
 
 class IncluirServicoRequest(BaseModel):
     servico_id: UUID = Field(examples=["3fa85f64-5717-4562-b3fc-2c963f66afa6"])
@@ -213,7 +170,7 @@ class OSItensResponse(BaseModel):
     orcamento: OrcamentoResponse | None
 
     @classmethod
-    def de_entidade(cls, os: OrdemServico) -> "OSItensResponse":
+    def de_entidade(cls, os: OrdemServico) -> OSItensResponse:
         return cls(
             id=os.id,
             numero=os.numero.valor,
