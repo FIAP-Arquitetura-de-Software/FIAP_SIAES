@@ -109,7 +109,7 @@ Toda dependência externa segue o mesmo padrão:
 | Interface de persistência | `src/domain/repositories/` | `<entidade>_repository.py` | `cliente_repository.py` → `class ClienteRepository(ABC)` |
 | Implementação de persistência | `src/infrastructure/repositories/` | `postgres_<entidade>_repository.py` | `postgres_cliente_repository.py` |
 | Caso de uso | `src/application/use_cases/` | verbo + objeto | `aprovar_orcamento.py` → `class AprovarOrcamento` |
-| DTO de entrada ou saída de caso de uso | `src/application/dtos/` | `<recurso>.py` (classes com sufixo `DTO`) | `ordem_servico.py` → `OrdemServicoDTO` (nota: `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes legados e carregam entidades até a migração do router de OS) |
+| DTO de entrada ou saída de caso de uso | `src/application/dtos/` | `<recurso>.py` (classes com sufixo `DTO`) | `ordem_servico.py` → `OrdemServicoDTO` (nota: `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes originais, sem o sufixo `DTO`; `ResumoDaOrdemServico` e `DetalheDaOrdemServico` carregam só dados de saída, sem entidades do domínio) |
 | Controller (entrada HTTP → DTO/VO) | `src/presentation/controllers/` | nome do recurso no singular | `ordem_servico.py` |
 | Presenter (DTO de saída → schema HTTP) | `src/presentation/presenters/` | nome do recurso no singular | `ordem_servico.py` |
 | Interface de serviço técnico | `src/application/ports/` | nome do serviço | `token_service.py` → `class TokenService(ABC)` |
@@ -151,7 +151,7 @@ Se algo não se encaixa em nenhuma linha desta tabela, **não crie uma pasta nov
 * Use os termos da **Linguagem Ubíqua** em português: `OrdemServico`, `Cliente`, `Veiculo`, `Servico`, `Peca`, `Orcamento`, `StatusOS`. Não traduza para o inglês e não invente sinônimos (ex.: não use `Pedido` no lugar de `OrdemServico`).
 * Identificadores sem acentos nem cedilha: `Veiculo`, `Peca`, `Orcamento`.
 * Arquivos e funções em `snake_case`; classes em `PascalCase`; constantes em `UPPER_SNAKE_CASE`.
-* DTOs da camada `application/dtos/` usam o sufixo `DTO` em `PascalCase` (ex.: `OrdemServicoDTO`, `OSCriadaDTO`, `ClienteDTO`). Os DTOs legados `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes originais até a migração das rotas de OS.
+* DTOs da camada `application/dtos/` usam o sufixo `DTO` em `PascalCase` (ex.: `OrdemServicoDTO`, `OSCriadaDTO`, `ClienteDTO`). Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes originais, sem o sufixo `DTO`, por decisão do grupo: os nomes já aparecem nos casos de uso, nos testes e na documentação (ADR 0002). Os dois últimos carregam só dados de saída, sem entidades do domínio.
 * Os valores de `StatusOS` são exatamente os da seção 5 da Linguagem Ubíqua: `RECEBIDA`, `EM_DIAGNOSTICO`, `AGUARDANDO_APROVACAO`, `AGUARDANDO_PECA`, `AGUARDANDO_EXECUCAO`, `EM_EXECUCAO`, `FINALIZADA`, `ENTREGUE`, `CANCELADA`.
 
 ### 4.2. Imports
@@ -296,7 +296,7 @@ Os métodos das portas de repositório são `async def`, porque o SQLAlchemy rod
 
 ### 5.4. Criar um Caso de Uso
 
-Um arquivo por caso de uso. O caso de uso recebe as portas pelo construtor e expõe um único método assíncrono `executar`, que recebe DTOs de entrada ou objetos de valor e devolve um **DTO de saída** (`dataclass(frozen=True)` em `src/application/dtos/<recurso>.py`), nunca uma entidade do domínio (ADR 0002).
+Um arquivo por caso de uso. O caso de uso recebe as portas pelo construtor e expõe um único método assíncrono `executar`, que recebe DTOs de entrada ou objetos de valor e devolve um **DTO de saída** (`dataclass(frozen=True)` em `src/application/dtos/<recurso>.py`), ou `None` em comandos sem retorno, nunca uma entidade do domínio (ADR 0002). A única exceção são serviços auxiliares internos da própria camada de aplicação, como `LocalizarOSDoTitular`, chamados apenas por outros casos de uso e nunca diretamente pela camada de apresentação.
 
 ```python
 # src/application/use_cases/criar_os.py (trecho ilustrativo)
@@ -332,9 +332,9 @@ Nenhuma dessas operações pode deixar o saldo disponível negativo (RF-12).
 
 ### 5.5. Criar uma Rota HTTP
 
-1. Defina os DTOs de entrada e saída em `src/presentation/schemas/<recurso>.py` e a rota em `src/presentation/routers/<recurso>.py` (RNF-16).
-2. A rota converte o DTO de entrada, chama o caso de uso e converte o resultado no DTO de saída.
-3. A rota **não contém regra de negócio** e não acessa o repositório diretamente.
+1. Defina os schemas de entrada e saída em `src/presentation/schemas/<recurso>.py`, os presenters em `src/presentation/presenters/<recurso>.py`, os controllers em `src/presentation/controllers/<recurso>.py` (quando houver conversão do schema de entrada em DTO ou objeto de valor) e a rota em `src/presentation/routers/<recurso>.py` (RNF-16, ADR 0002).
+2. O fluxo segue `router → controller → caso de uso → presenter`: o controller converte o schema de entrada, chama o caso de uso e passa o DTO de saída ao presenter (quando não há conversão de entrada, a rota pode chamar o caso de uso e o presenter diretamente).
+3. A rota, o controller e o presenter **não contêm regra de negócio** e não acessam o repositório diretamente.
 4. Use os códigos HTTP `200`, `201`, `400`, `401`, `403`, `404`, `422`, `429` e `500`. `401` indica token ausente ou inválido e `403` indica perfil sem permissão (RNF-03). Exceções do domínio são traduzidas para esses códigos na camada `presentation`.
 5. Basta a rota deixar a exceção do domínio subir: os tratadores de `presentation/middlewares/tratamento_de_erros.py` fazem a tradução, sempre com o corpo `ErroResponse` (`presentation/schemas/erro.py`):
 
@@ -428,7 +428,7 @@ A cobertura deve ser de pelo menos **80%** nos domínios críticos (RNF-14). Tod
 
 ## 7. Fluxo de Git
 
-* Não faça commit direto na `main`. Crie uma branch e abra um PR. A `main` deve ser protegida no GitHub (exigência do enunciado): o merge exige PR com 1 aprovação de outro integrante, e o push forçado é bloqueado. O check "Lint, testes e segurança" do CI (seção 8.1) também precisa passar: ele deve estar marcado como obrigatório (*required status check*) na proteção da `main`. A configuração é feita pelo dono do repositório em Settings → Branches e está pendente (roadmap, Fase 0); até lá, a regra vale por combinação do grupo.
+* Não faça commit direto na `main`. Crie uma branch e abra um PR. A `main` é protegida no GitHub (exigência do enunciado; issue #178): o merge exige PR com 1 aprovação de outro integrante, o push forçado e a exclusão da branch são bloqueados, e o check "Lint, testes e segurança" do CI (seção 8.1) é obrigatório (*required status check*). A proteção não vale para os administradores do repositório (`enforce_admins` desligado), que podem mesclar ou fazer push direto em uma emergência; fora disso, eles seguem a mesma regra por combinação do grupo. A configuração fica em Settings → Branches e só o dono do repositório a altera.
 * Nomes de branch: `<tipo>/<descricao-curta>`, por exemplo `feat/crud-clientes`, `fix/validacao-cnpj`, `chore/estrutura-conforme-docs`.
 * Mensagens de commit em português, no formato `<tipo>: <descrição>`, com os tipos `feat`, `fix`, `chore`, `docs`, `test`, `refactor`.
 * Sempre que possível, cite o requisito no corpo do commit ou no PR (ex.: "Implementa RF-04").
