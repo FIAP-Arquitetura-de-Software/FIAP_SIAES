@@ -100,9 +100,7 @@ async def test_da_abertura_com_itens_a_aprovacao_pelo_webhook(oficina, emails_en
     peca_id = await oficina.cadastrar("/pecas", PECA)
     # Abertas antes da OS do fluxo: pela ordem de abertura, viriam antes dela na listagem.
     recebida = await oficina.abrir_os(_abertura("11144477735", "AAA1A11", "a@exemplo.com"))
-    em_diagnostico = await oficina.abrir_os(
-        _abertura("52998224725", "BBB2B22", "b@exemplo.com")
-    )
+    em_diagnostico = await oficina.abrir_os(_abertura("52998224725", "BBB2B22", "b@exemplo.com"))
     await oficina.postar(f"/ordens-servico/{em_diagnostico['id']}/mecanico")
 
     os = await oficina.abrir_os(
