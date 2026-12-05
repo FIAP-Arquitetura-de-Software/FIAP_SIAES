@@ -1,15 +1,17 @@
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
+from application.dtos.ordem_servico import ResultadoComNotificacoes
 from application.events.event_dispatcher import EventDispatcher, EventHandler
 from application.handlers.alocacao_pecas_pendentes_handler import AlocacaoPecasPendentesHandler
 from application.handlers.baixa_estoque_handler import BaixaEstoqueHandler
 from application.handlers.estorno_reservas_handler import EstornoReservasHandler
 from application.handlers.reserva_pecas_handler import ReservaPecasHandler
+from application.ports.notificador_de_status import NotificadorDeStatus
 from application.ports.password_hasher import PasswordHasher
 from application.ports.token_service import TokenService
 from application.ports.verificador_do_banco import VerificadorDoBanco
@@ -35,6 +37,9 @@ from application.use_cases.consultar_os_publica import ConsultarOSPublica
 from application.use_cases.criar_carga_inicial import CriarCargaInicial, SenhasDaCargaInicial
 from application.use_cases.criar_dados_de_demonstracao import CriarDadosDeDemonstracao
 from application.use_cases.criar_os import CriarOS
+from application.use_cases.decidir_orcamento_por_notificacao import (
+    DecidirOrcamentoPorNotificacao,
+)
 from application.use_cases.desativar_usuario import DesativarUsuario
 from application.use_cases.detalhar_cliente import DetalharCliente
 from application.use_cases.detalhar_ordem_servico import DetalharOrdemServico
@@ -59,6 +64,9 @@ from application.use_cases.listar_servicos import ListarServicos
 from application.use_cases.listar_usuarios import ListarUsuarios
 from application.use_cases.listar_veiculos import ListarVeiculos
 from application.use_cases.localizar_os_do_titular import LocalizarOSDoTitular
+from application.use_cases.notificar_cliente_da_mudanca_de_status import (
+    NotificarClienteDaMudancaDeStatus,
+)
 from application.use_cases.reativar_usuario import ReativarUsuario
 from application.use_cases.rejeitar_orcamento import RejeitarOrcamento
 from application.use_cases.rejeitar_orcamento_no_balcao import RejeitarOrcamentoNoBalcao
@@ -70,6 +78,7 @@ from domain.events.execucao_iniciada_event import ExecucaoIniciadaEvent
 from domain.events.orcamento_finalizado_event import OrcamentoFinalizadoEvent
 from domain.events.os_cancelada_event import OSCanceladaEvent
 from domain.events.saldo_peca_atualizado_event import SaldoPecaAtualizadoEvent
+from domain.events.status_os_alterado_event import StatusOSAlteradoEvent
 from domain.repositories.cliente_repository import ClienteRepository
 from domain.repositories.estoque_repository import EstoqueRepository
 from domain.repositories.ordem_servico_repository import OrdemServicoRepository
@@ -82,8 +91,12 @@ from infrastructure.database.engine import criar_engine, criar_fabrica_de_sessoe
 from infrastructure.database.repeticao_em_impasse import com_repeticao_em_impasse
 from infrastructure.database.unidade_de_trabalho import UnidadeDeTrabalhoSqlAlchemy
 from infrastructure.database.verificador_do_banco import VerificadorDoBancoSqlAlchemy
+from infrastructure.notificacoes.smtp_notificador_de_status import SmtpNotificadorDeStatus
 from infrastructure.repositories.postgres_cliente_repository import PostgresClienteRepository
 from infrastructure.repositories.postgres_estoque_repository import PostgresEstoqueRepository
+from infrastructure.repositories.postgres_notificacao_orcamento_repository import (
+    PostgresNotificacaoOrcamentoRepository,
+)
 from infrastructure.repositories.postgres_ordem_servico_repository import (
     PostgresOrdemServicoRepository,
 )
@@ -114,9 +127,12 @@ def montar_dependencias(app: FastAPI) -> None:
     )
     app.state.password_hasher = BcryptPasswordHasher()
     app.state.verificador_do_banco = VerificadorDoBancoSqlAlchemy(engine)
+    app.state.chave_do_webhook = configuracao.webhook_api_key.get_secret_value()
     app.state.senhas_da_carga_inicial = _senhas_da_carga_inicial(configuracao)
     app.state.seed_demo = configuracao.seed_demo
     app.state.fabricas_de_handlers = _fabricas_de_handlers()
+    app.state.notificador_de_status = _notificador_de_status(configuracao)
+    app.state.url_publica = configuracao.url_publica
     configurar_limite_publico(configuracao.rate_limit_publico)
 
 
@@ -151,6 +167,42 @@ def obter_token_service(request: Request) -> TokenService:
 
 def obter_verificador_do_banco(request: Request) -> VerificadorDoBanco:
     return request.app.state.verificador_do_banco
+
+
+def obter_chave_do_webhook(request: Request) -> str:
+    return request.app.state.chave_do_webhook
+
+
+class AvisoAoCliente:
+    """Agenda o e-mail da mudança de status com `BackgroundTasks`, que roda depois da resposta e,
+    portanto, depois que a unidade de trabalho da requisição confirmou a transição. Se a
+    confirmação falhar, a resposta é de erro e a tarefa não roda (RF-29, ADR 0008)."""
+
+    def __init__(self, tarefas: BackgroundTasks, estado: State):
+        self._tarefas = tarefas
+        self._estado = estado
+
+    def agendar[T](self, transicao: ResultadoComNotificacoes[T]) -> T:
+        if transicao.notificacoes:
+            self._tarefas.add_task(self._notificar, transicao.notificacoes)
+        return transicao.resultado
+
+    async def _notificar(self, eventos: list[StatusOSAlteradoEvent]) -> None:
+        # A unidade de trabalho da requisição já foi fechada; cada aviso lê a OS e o cliente
+        # na própria.
+        for evento in eventos:
+            async with UnidadeDeTrabalhoSqlAlchemy(self._estado.fabrica_de_sessoes) as unidade:
+                caso_de_uso = NotificarClienteDaMudancaDeStatus(
+                    PostgresOrdemServicoRepository(unidade.sessao),
+                    PostgresClienteRepository(unidade.sessao),
+                    self._estado.notificador_de_status,
+                    self._estado.url_publica,
+                )
+                await caso_de_uso.executar(evento, datetime.now(UTC))
+
+
+def obter_aviso_ao_cliente(request: Request, tarefas: BackgroundTasks) -> AvisoAoCliente:
+    return AvisoAoCliente(tarefas, request.app.state)
 
 
 async def obter_autenticar_usuario(request: Request) -> AsyncIterator[AutenticarUsuario]:
@@ -315,12 +367,14 @@ obter_excluir_veiculo = _com_repositorio_de_veiculos(ExcluirVeiculo)
 def _com_abertura_de_os[T](
     caso_de_uso: Callable[..., T],
 ) -> Callable[[Request], AsyncIterator[T]]:
-    """Cliente, veículo e OS na mesma sessão: a abertura grava tudo ou nada (RNF-08)."""
+    """Cliente, veículo, OS e itens na mesma sessão: a abertura grava tudo ou nada (RNF-08)."""
     return _por_requisicao(
         lambda sessao, _: caso_de_uso(
             PostgresClienteRepository(sessao),
             PostgresVeiculoRepository(sessao),
             PostgresOrdemServicoRepository(sessao),
+            PostgresServicoRepository(sessao),
+            PostgresPecaRepository(sessao),
         )
     )
 
@@ -427,6 +481,16 @@ obter_rejeitar_orcamento = _por_requisicao(
         sessao,
     )
 )
+obter_decidir_orcamento_por_notificacao = _por_requisicao(
+    lambda sessao, estado: com_repeticao_em_impasse(
+        DecidirOrcamentoPorNotificacao(
+            PostgresOrdemServicoRepository(sessao),
+            PostgresNotificacaoOrcamentoRepository(sessao),
+            _eventos_da_requisicao(sessao, estado),
+        ),
+        sessao,
+    )
+)
 obter_listar_ordens_servico = _por_requisicao(
     lambda sessao, _: ListarOrdensServico(
         PostgresOrdemServicoRepository(sessao),
@@ -463,6 +527,17 @@ obter_detalhar_usuario = _com_repositorio_de_usuarios(DetalharUsuario)
 obter_atualizar_usuario = _com_repositorio_de_usuarios(AtualizarUsuario)
 obter_desativar_usuario = _com_repositorio_de_usuarios(DesativarUsuario)
 obter_reativar_usuario = _com_repositorio_de_usuarios(ReativarUsuario)
+
+
+def _notificador_de_status(configuracao: Configuracao) -> NotificadorDeStatus:
+    senha = configuracao.smtp_senha
+    return SmtpNotificadorDeStatus(
+        host=configuracao.smtp_host,
+        porta=configuracao.smtp_porta,
+        remetente=configuracao.email_remetente,
+        usuario=configuracao.smtp_usuario or None,
+        senha=senha.get_secret_value() if senha else None,
+    )
 
 
 def _senhas_da_carga_inicial(configuracao: Configuracao) -> SenhasDaCargaInicial:

@@ -59,6 +59,12 @@ class ServicoInvalido(ValorInvalido):
         self.motivo = motivo
 
 
+class NotificacaoOrcamentoInvalida(ValorInvalido):
+    def __init__(self, motivo: str):
+        super().__init__(f"Notificação de decisão do orçamento inválida: {motivo}")
+        self.motivo = motivo
+
+
 class PecaInvalida(ValorInvalido):
     def __init__(self, motivo: str):
         super().__init__(f"Peça inválida: {motivo}")
@@ -244,6 +250,16 @@ class PlacaJaCadastrada(RegraDeNegocioViolada):
 
     def __init__(self):
         super().__init__("Já existe um veículo ativo cadastrado com esta placa.")
+
+
+class NotificacaoDivergente(RegraDeNegocioViolada):
+    """O mesmo `id_notificacao` chegou com outra OS ou outra decisão (RF-28, ADR 0007)."""
+
+    def __init__(self, id_notificacao: str):
+        super().__init__(
+            f"A notificação {id_notificacao!r} já foi recebida com outra OS ou outra decisão."
+        )
+        self.id_notificacao = id_notificacao
 
 
 class PecasPendentes(RegraDeNegocioViolada):

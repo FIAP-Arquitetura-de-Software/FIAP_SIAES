@@ -90,7 +90,7 @@ Este documento estabelece a **Linguagem Ubíqua** do sistema de gestão da ofici
 
 O coração do sistema é a máquina de estados da Ordem de Serviço. O enunciado define seis status; o sistema acrescenta `AGUARDANDO_PECA`, `AGUARDANDO_EXECUCAO` e `CANCELADA` (justificativa na seção 5 de `docs/requisitos-funcionais.md`).
 
-1. **`RECEBIDA`**: OS aberta pelo Atendente com identificação do cliente e veículo.
+1. **`RECEBIDA`**: OS aberta pelo Atendente com identificação do cliente e veículo (e itens opcionais). Permite incluir e remover serviços e peças desde a abertura até o fim do diagnóstico (RF-13, RF-17, ADR 0004).
 2. **`EM_DIAGNOSTICO`**: Transição acionada quando o Mecânico se atribui à OS para avaliar o veículo e listar itens necessários.
 3. **`AGUARDANDO_APROVACAO`**: Orçamento gerado com preços congelados; reserva das peças com saldo e registro das peças pendentes; disponibilizado no portal público do cliente.
 4. **`AGUARDANDO_PECA`**: Cliente aprovou o orçamento, mas ainda há peças pendentes; a OS espera a reposição do estoque.
@@ -118,6 +118,8 @@ Apenas as transições abaixo são permitidas pelo agregado `OrdemServico`; qual
 
 Toda transição gera um registro no Histórico de Status (RF-24), com a origem conforme a coluna "Quem executa": Atendente, Mecânico e Gerente gravam `USUARIO` e o identificador do usuário, o Cliente grava `CLIENTE` e o Sistema grava `SISTEMA`, ambos sem usuário. A abertura gera o primeiro registro, sem status anterior.
 
+A inclusão e a remoção de serviços e peças são permitidas nos status `RECEBIDA` e `EM_DIAGNOSTICO`; a partir de `AGUARDANDO_APROVACAO`, os itens ficam bloqueados (`ItensBloqueados`, RF-17, ADR 0004).
+
 ---
 
 ## 6. Mapeamento Ubíquo De-Para (Documentação ↔ Código Python)
@@ -137,7 +139,7 @@ Todos os arquivos da coluna "Exemplo no Repositório" existem no código, e o pa
 
 ## 7. Eventos de Domínio
 
-Fatos do domínio que fazem um agregado alterar outro. O catálogo completo, com o momento da emissão, o handler consumidor e a correspondência com o board, está na seção 7 de `docs/ddd/event-storming.md`. Todos herdam de `DomainEvent` (`domain_event.py`), que traz o identificador e a data e hora de ocorrência. Os agregados acumulam os eventos e os entregam por `collect_domain_events()`, que devolve a lista e a esvazia. `OSCanceladaEvent.estornos` e `ExecucaoIniciadaEvent.baixas` são listas de `QuantidadePeca` (`peca_id` e `quantidade`). Os quatro eventos estão implementados, e cada um tem o handler que reage a ele em `src/application/handlers/`.
+Fatos do domínio que fazem um agregado alterar outro. O catálogo completo, com o momento da emissão, o handler consumidor e a correspondência com o board, está na seção 7 de `docs/ddd/event-storming.md`. Todos herdam de `DomainEvent` (`domain_event.py`), que traz o identificador e a data e hora de ocorrência. Os agregados acumulam os eventos e os entregam por `collect_domain_events()`, que devolve a lista e a esvazia. `OSCanceladaEvent.estornos` e `ExecucaoIniciadaEvent.baixas` são listas de `QuantidadePeca` (`peca_id` e `quantidade`). Os quatro primeiros eventos da tabela têm o handler que reage a eles em `src/application/handlers/`. O **Status da OS Alterado** é a exceção: não passa pelo `EventDispatcher` da transação; a OS o entrega por `collect_eventos_de_notificacao()`, para o aviso ao cliente sair só depois da confirmação da transação (RF-29, ADR 0008).
 
 | Evento | Definição no Domínio | Correspondência no Código (`src/domain/events/`) |
 | :--- | :--- | :--- |
@@ -145,3 +147,4 @@ Fatos do domínio que fazem um agregado alterar outro. O catálogo completo, com
 | **OS Cancelada** | A OS passou para `CANCELADA` pela rejeição do orçamento ou pelo cancelamento do Gerente; as reservas devem ser estornadas (RF-18, RF-23, RF-26). | `OSCanceladaEvent` (`os_cancelada_event.py`) |
 | **Execução Iniciada** | A OS passou para `EM_EXECUCAO`; as peças reservadas devem receber baixa (RF-20). | `ExecucaoIniciadaEvent` (`execucao_iniciada_event.py`) |
 | **Saldo da Peça Atualizado** | O saldo disponível de uma peça aumentou por reposição, estorno ou ajuste para cima da quantidade física; o saldo deve ser alocado às OS com pendência, da mais antiga para a mais nova (RF-12, RF-19). | `SaldoPecaAtualizadoEvent` (`saldo_peca_atualizado_event.py`) |
+| **Status da OS Alterado** | A OS passou para `AGUARDANDO_APROVACAO`, `EM_EXECUCAO`, `FINALIZADA` ou `CANCELADA`, status que o cliente recebe por e-mail; leva o número da OS e os status anterior e novo (RF-29). | `StatusOSAlteradoEvent` (`status_os_alterado_event.py`) |

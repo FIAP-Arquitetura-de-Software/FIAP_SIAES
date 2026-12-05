@@ -159,9 +159,11 @@ cp .env.example .env
 | `POSTGRES_USER` e `POSTGRES_PASSWORD` | Usuário e senha do banco, criados pelo container `db` na primeira subida |
 | `JWT_SECRET_KEY` | Chave de assinatura dos tokens; use um texto aleatório e longo |
 | `ADMIN_PASSWORD` | Senha do Gerente padrão, `admin@oficina.com` |
+| `WEBHOOK_API_KEY` | Chave que o sistema externo envia no cabeçalho `X-API-Key` do webhook de decisão do orçamento (`POST /webhooks/orcamento`); use um texto aleatório e longo |
+| `SMTP_HOST`, `SMTP_PORTA`, `EMAIL_REMETENTE` e `URL_PUBLICA` | Servidor SMTP, remetente e endereço público da página de acompanhamento, usados no e-mail de mudança de status (RF-29). O `.env.example` já traz os valores do Mailpit; `SMTP_USUARIO` e `SMTP_SENHA` são opcionais |
 | `SEED_DEMO`, `DEMO_ATENDENTE_PASSWORD` e `DEMO_MECANICO_PASSWORD` | Opcionais: com `SEED_DEMO=true`, as duas senhas passam a ser obrigatórias (veja [Usuários de demonstração](#usuários-de-demonstração)) |
 
-Para gerar uma chave aleatória para o `JWT_SECRET_KEY`, use um dos comandos:
+Para gerar uma chave aleatória para o `JWT_SECRET_KEY` ou o `WEBHOOK_API_KEY`, use um dos comandos:
 
 ```bash
 openssl rand -base64 48

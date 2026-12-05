@@ -4,6 +4,24 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-03 — PR da issue #195 (webhook de decisão do orçamento)
+
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Webhook de decisão do orçamento (RF-28)", e a decisão "Documentação do Swagger" passou a citar o esquema `APIKeyHeader` do webhook. A seção 5.5 ganhou o código `NOTIFICACAO_DIVERGENTE` e o `401` da chave de API, e a seção 5.6, a regra da autenticação do webhook pela chave. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
+
+**Motivo:** cumprir a tarefa F2-06 do blueprint da Fase 2, com as ações do ADR 0007 nas seções 5.5, 5.6 e 8.1 do guia.
+
+## 2026-12-02 — PR da issue #194 (registro das notificações de decisão do orçamento)
+
+**O que mudou:** a tabela de portas e adaptadores da seção 2.2 do guia ganhou `NotificacaoOrcamentoRepository` e `PostgresNotificacaoOrcamentoRepository`; a decisão "Migrations" da seção 8.1 e `docs/estrutura-de-pastas.md` passaram a citar a migration `0008`, que cria `notificacoes_orcamento`; a seção 5.7 cita a fixture `notificacoes_orcamento`. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
+
+**Motivo:** cumprir a tarefa F2-05 do blueprint da Fase 2. A tabela guarda cada notificação recebida pelo webhook e é a base da idempotência do reenvio (RF-28), que a F2-06 usa.
+
+## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
+
+**O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
+
+**Motivo:** cumprir as ações do ADR 0008 e a tarefa F2-08 do blueprint da Fase 2.
+
 ## 2026-11-29 — PR #228 (estrutura de DTOs, controllers e presenters)
 
 **O que mudou:** criadas as pastas `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/`, com atualização das seções 2, 3, 4.1 e 5.4 de `docs/guia-de-desenvolvimento.md`, de `docs/estrutura-de-pastas.md` e das seções 4 e 6 de `docs/ddd/c4-model.md`. Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` foram movidos para `src/application/dtos/ordem_servico.py`. Detalhes em [ADR 0002](adr/0002-clean-architecture-leve.md).
