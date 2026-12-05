@@ -4,6 +4,18 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-11-29 — PR #228 (estrutura de DTOs, controllers e presenters)
+
+**O que mudou:** criadas as pastas `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/`, com atualização das seções 2, 3, 4.1 e 5.4 de `docs/guia-de-desenvolvimento.md`, de `docs/estrutura-de-pastas.md` e das seções 4 e 6 de `docs/ddd/c4-model.md`. Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` foram movidos para `src/application/dtos/ordem_servico.py`. Detalhes em [ADR 0002](adr/0002-clean-architecture-leve.md).
+
+**Motivo:** cumprir o ADR 0002 e a tarefa F1-02 do blueprint da Fase 2, preparando a fronteira entre aplicação e apresentação para a migração dos casos de uso para DTOs de saída.
+
+## 2026-11-29 — PR #227 (verificação da regra de dependência com import-linter)
+
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Verificação da regra de dependência", documentando os quatro contratos do `import-linter` no `pyproject.toml` e a execução de `PYTHONPATH=src uv run lint-imports` no CI. Detalhes em [ADR 0003](adr/0003-verificacao-da-arquitetura-com-import-linter.md).
+
+**Motivo:** cumprir a ação do ADR 0003 e a tarefa F1-01 do blueprint da Fase 2, automatizando no CI a verificação da regra de dependência da seção 2.1 do guia.
+
 ## 2026-11-25 — PR do blueprint da Fase 2 (registro de decisões em ADR)
 
 **O que mudou:** nova pasta `docs/adr/`, com o índice, o modelo MADR e os ADRs 0001 a 0012 da Fase 2. O `AGENTS.md` ganhou a seção "Registro de Decisões (ADR)": toda decisão de arquitetura nova e toda alteração de decisão, requisito ou estrutura já documentados gera um ADR, e o RF ou RNF alterado recebe a observação com o link. O guia registra `docs/adr/` nas fontes da verdade (seção 1), a pasta e as pastas `docs/fase<N>/` na tabela da seção 3 e a regra na seção 9; `docs/estrutura-de-pastas.md` registra as mesmas pastas. O roadmap da Fase 1 foi movido da raiz para `docs/fase1/roadmap.md`. Detalhes em [ADR 0001](adr/0001-registro-de-decisoes-em-adr.md).

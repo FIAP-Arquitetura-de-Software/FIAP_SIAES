@@ -32,6 +32,7 @@ src/
 │   ├── events/           Eventos de domínio, um arquivo por evento
 │   └── repositories/     Portas (interfaces ABC) de persistência
 ├── application/      Orquestração dos casos de uso
+│   ├── dtos/             DTOs de entrada e saída (dataclasses imutáveis), um arquivo por recurso
 │   ├── use_cases/        Um arquivo por caso de uso
 │   ├── ports/            Interfaces de serviços técnicos (token, hash de senha)
 │   ├── events/           Event Dispatcher síncrono em memória
@@ -44,8 +45,10 @@ src/
 └── presentation/     Entrada HTTP (rotas, DTOs, autenticação das rotas)
     ├── main.py           Criação do app FastAPI e registro dos routers
     ├── container.py      Montagem das dependências (único ponto que importa infrastructure)
+    ├── controllers/      Conversão do schema de entrada em DTO/VO de entrada
+    ├── presenters/       Conversão do DTO de saída no schema de resposta HTTP
     ├── routers/          Rotas FastAPI, um arquivo por recurso
-    ├── schemas/          DTOs de entrada e saída, um arquivo por recurso
+    ├── schemas/          DTOs de entrada e saída da API, um arquivo por recurso
     ├── middlewares/      Validação do token, rate limiting, tratamento de erros e entrega da interface web
     └── web/              Páginas da interface web (HTML, CSS e JavaScript), que chamam a API
 migrations/           Migrations do Alembic (seção 8.1)
@@ -106,6 +109,9 @@ Toda dependência externa segue o mesmo padrão:
 | Interface de persistência | `src/domain/repositories/` | `<entidade>_repository.py` | `cliente_repository.py` → `class ClienteRepository(ABC)` |
 | Implementação de persistência | `src/infrastructure/repositories/` | `postgres_<entidade>_repository.py` | `postgres_cliente_repository.py` |
 | Caso de uso | `src/application/use_cases/` | verbo + objeto | `aprovar_orcamento.py` → `class AprovarOrcamento` |
+| DTO de entrada ou saída de caso de uso | `src/application/dtos/` | `<recurso>.py` (classes com sufixo `DTO`) | `ordem_servico.py` → `OrdemServicoDTO` (nota: `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes originais, sem o sufixo `DTO`; `ResumoDaOrdemServico` e `DetalheDaOrdemServico` carregam só dados de saída, sem entidades do domínio) |
+| Controller (entrada HTTP → DTO/VO) | `src/presentation/controllers/` | nome do recurso no singular | `ordem_servico.py` |
+| Presenter (DTO de saída → schema HTTP) | `src/presentation/presenters/` | nome do recurso no singular | `ordem_servico.py` |
 | Interface de serviço técnico | `src/application/ports/` | nome do serviço | `token_service.py` → `class TokenService(ABC)` |
 | Implementação de serviço técnico | `src/infrastructure/<assunto>/` | tecnologia + serviço | `jwt_token_service.py` |
 | Rota HTTP | `src/presentation/routers/` | nome do recurso no plural | `ordens_servico.py` → `router = APIRouter()` |
@@ -145,6 +151,7 @@ Se algo não se encaixa em nenhuma linha desta tabela, **não crie uma pasta nov
 * Use os termos da **Linguagem Ubíqua** em português: `OrdemServico`, `Cliente`, `Veiculo`, `Servico`, `Peca`, `Orcamento`, `StatusOS`. Não traduza para o inglês e não invente sinônimos (ex.: não use `Pedido` no lugar de `OrdemServico`).
 * Identificadores sem acentos nem cedilha: `Veiculo`, `Peca`, `Orcamento`.
 * Arquivos e funções em `snake_case`; classes em `PascalCase`; constantes em `UPPER_SNAKE_CASE`.
+* DTOs da camada `application/dtos/` usam o sufixo `DTO` em `PascalCase` (ex.: `OrdemServicoDTO`, `OSCriadaDTO`, `ClienteDTO`). Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` mantêm os nomes originais, sem o sufixo `DTO`, por decisão do grupo: os nomes já aparecem nos casos de uso, nos testes e na documentação (ADR 0002). Os dois últimos carregam só dados de saída, sem entidades do domínio.
 * Os valores de `StatusOS` são exatamente os da seção 5 da Linguagem Ubíqua: `RECEBIDA`, `EM_DIAGNOSTICO`, `AGUARDANDO_APROVACAO`, `AGUARDANDO_PECA`, `AGUARDANDO_EXECUCAO`, `EM_EXECUCAO`, `FINALIZADA`, `ENTREGUE`, `CANCELADA`.
 
 ### 4.2. Imports
@@ -289,10 +296,11 @@ Os métodos das portas de repositório são `async def`, porque o SQLAlchemy rod
 
 ### 5.4. Criar um Caso de Uso
 
-Um arquivo por caso de uso. O caso de uso recebe as portas pelo construtor e expõe um único método assíncrono `executar`.
+Um arquivo por caso de uso. O caso de uso recebe as portas pelo construtor e expõe um único método assíncrono `executar`, que recebe DTOs de entrada ou objetos de valor e devolve um **DTO de saída** (`dataclass(frozen=True)` em `src/application/dtos/<recurso>.py`), ou `None` em comandos sem retorno, nunca uma entidade do domínio (ADR 0002). A única exceção são serviços auxiliares internos da própria camada de aplicação, como `LocalizarOSDoTitular`, chamados apenas por outros casos de uso e nunca diretamente pela camada de apresentação.
 
 ```python
 # src/application/use_cases/criar_os.py (trecho ilustrativo)
+from application.dtos.ordem_servico import OSCriadaDTO
 from domain.repositories.cliente_repository import ClienteRepository
 from domain.repositories.ordem_servico_repository import OrdemServicoRepository
 
@@ -302,9 +310,10 @@ class CriarOS:
         self._clientes = clientes
         self._ordens = ordens
 
-    async def executar(self, documento_cliente: Documento, placa: Placa) -> OrdemServico:
+    async def executar(self, documento_cliente: Documento, placa: Placa) -> OSCriadaDTO:
         cliente = await self._clientes.buscar_por_documento(documento_cliente)
         ...
+        return OSCriadaDTO.de_entidade(os)
 ```
 
 O caso de uso **orquestra** (busca, chama métodos das entidades, salva). Se aparecer um `if` de regra de negócio no caso de uso, ele provavelmente deveria estar na entidade.
@@ -323,9 +332,9 @@ Nenhuma dessas operações pode deixar o saldo disponível negativo (RF-12).
 
 ### 5.5. Criar uma Rota HTTP
 
-1. Defina os DTOs de entrada e saída em `src/presentation/schemas/<recurso>.py` e a rota em `src/presentation/routers/<recurso>.py` (RNF-16).
-2. A rota converte o DTO de entrada, chama o caso de uso e converte o resultado no DTO de saída.
-3. A rota **não contém regra de negócio** e não acessa o repositório diretamente.
+1. Defina os schemas de entrada e saída em `src/presentation/schemas/<recurso>.py`, os presenters em `src/presentation/presenters/<recurso>.py`, os controllers em `src/presentation/controllers/<recurso>.py` (quando houver conversão do schema de entrada em DTO ou objeto de valor) e a rota em `src/presentation/routers/<recurso>.py` (RNF-16, ADR 0002).
+2. O fluxo segue `router → controller → caso de uso → presenter`: o controller converte o schema de entrada, chama o caso de uso e passa o DTO de saída ao presenter (quando não há conversão de entrada, a rota pode chamar o caso de uso e o presenter diretamente).
+3. A rota, o controller e o presenter **não contêm regra de negócio** e não acessam o repositório diretamente.
 4. Use os códigos HTTP `200`, `201`, `400`, `401`, `403`, `404`, `422`, `429` e `500`. `401` indica token ausente ou inválido e `403` indica perfil sem permissão (RNF-03). Exceções do domínio são traduzidas para esses códigos na camada `presentation`.
 5. Basta a rota deixar a exceção do domínio subir: os tratadores de `presentation/middlewares/tratamento_de_erros.py` fazem a tradução, sempre com o corpo `ErroResponse` (`presentation/schemas/erro.py`):
 
@@ -419,7 +428,7 @@ A cobertura deve ser de pelo menos **80%** nos domínios críticos (RNF-14). Tod
 
 ## 7. Fluxo de Git
 
-* Não faça commit direto na `main`. Crie uma branch e abra um PR. A `main` deve ser protegida no GitHub (exigência do enunciado): o merge exige PR com 1 aprovação de outro integrante, e o push forçado é bloqueado. O check "Lint, testes e segurança" do CI (seção 8.1) também precisa passar: ele deve estar marcado como obrigatório (*required status check*) na proteção da `main`. A configuração é feita pelo dono do repositório em Settings → Branches e está pendente (roadmap, Fase 0); até lá, a regra vale por combinação do grupo.
+* Não faça commit direto na `main`. Crie uma branch e abra um PR. A `main` é protegida no GitHub (exigência do enunciado; issue #178): o merge exige PR com 1 aprovação de outro integrante, o push forçado e a exclusão da branch são bloqueados, e o check "Lint, testes e segurança" do CI (seção 8.1) é obrigatório (*required status check*). A proteção não vale para os administradores do repositório (`enforce_admins` desligado), que podem mesclar ou fazer push direto em uma emergência; fora disso, eles seguem a mesma regra por combinação do grupo. A configuração fica em Settings → Branches e só o dono do repositório a altera.
 * Nomes de branch: `<tipo>/<descricao-curta>`, por exemplo `feat/crud-clientes`, `fix/validacao-cnpj`, `chore/estrutura-conforme-docs`.
 * Mensagens de commit em português, no formato `<tipo>: <descrição>`, com os tipos `feat`, `fix`, `chore`, `docs`, `test`, `refactor`.
 * Sempre que possível, cite o requisito no corpo do commit ou no PR (ex.: "Implementa RF-04").
@@ -466,6 +475,7 @@ A cobertura deve ser de pelo menos **80%** nos domínios críticos (RNF-14). Tod
 | Gerenciamento de dependências | `uv` com `pyproject.toml` e lockfile `uv.lock`. Comandos: `uv sync` (instala o ambiente), `uv add <pacote>` (adiciona dependência), `uv run pytest` (executa sem ativar o venv). A versão do uv é fixa em 0.8.22 (`required-version` no `pyproject.toml`), a mesma do Dockerfile e do CI: outra versão reescreve o `uv.lock` em outro formato (`revision`) e gera diffs e conflitos no lockfile |
 | Imports a partir de `src/` | `PYTHONPATH=src`: `pythonpath = ["src"]` no pytest (`pyproject.toml`), `ENV PYTHONPATH=/app/src` no Dockerfile e `PYTHONPATH=src` no `.env` para a IDE |
 | Lint e formatação | Ruff (`ruff check` e `ruff format`), configurado no `pyproject.toml` |
+| Verificação da regra de dependência | `import-linter` como dependência de desenvolvimento, configurado no `pyproject.toml` com quatro contratos (`domain` isolado de camadas externas e de frameworks/ORM/drivers/JWT; `application` sem `infrastructure`, `presentation` nem frameworks/ORM/drivers/JWT; `infrastructure` sem `presentation`; `presentation` sem `infrastructure`, exceto `presentation.container`), executado no CI com `PYTHONPATH=src uv run lint-imports` ([ADR 0003](adr/0003-verificacao-da-arquitetura-com-import-linter.md)) |
 | Testes e cobertura | pytest + pytest-cov (RNF-12 a RNF-14) |
 | Banco dos testes de integração | Banco `<POSTGRES_DB>_test` no mesmo container `db` do Compose, publicado em `127.0.0.1` pelo `docker-compose.testes.yml` (issue #28). Nenhuma dependência nova; os testes de integração exigem o banco no ar e, fora do CI, são pulados sem ele; no CI (`CI=true`), falham. As fixtures e os comandos estão na seção 5.7 |
 | Migrations | Alembic com o template `async` (issue #4). A pasta `migrations/` e o `alembic.ini` ficam na raiz do projeto; cada mudança de schema é gerada com `uv run alembic revision --autogenerate -m "<descrição>"`, revisada antes do commit e aplicada com `alembic upgrade head` no `CMD` do Dockerfile, antes do Uvicorn (issue #25). O `migrations/env.py` é o ponto de montagem do Alembic e, por isso, é a exceção à regra de que só o `presentation/container.py` importa `infrastructure/config.py`: ele lê a configuração com `carregar_configuracao()` e cria a conexão com `criar_engine`. O `target_metadata` é o `Base.metadata` de `infrastructure/database/base.py`; cada modelo novo precisa ser importado no `env.py` para entrar no `--autogenerate`. A primeira revisão, `0001_schema_base`, é vazia; da `0002` à `0007` criam as tabelas `usuarios`, `clientes`, `servicos`, `veiculos`, `pecas` com `estoque_pecas` e as tabelas da OS. O autogenerate não compara triggers, então o trigger do histórico da OS, na `0007`, é coberto por um teste de integração próprio. Um teste de integração compara os modelos com o banco migrado e falha se faltar migration |
