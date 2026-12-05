@@ -36,6 +36,8 @@ class OrdemServicoDTO:
     atendente_id: UUID
     mecanico_id: UUID | None
     data_abertura: datetime
+    servicos: tuple["ItemServicoDTO", ...] = ()
+    pecas: tuple["ItemPecaDTO", ...] = ()
 
     @classmethod
     def de_entidade(cls, os: OrdemServico) -> "OrdemServicoDTO":
@@ -48,6 +50,8 @@ class OrdemServicoDTO:
             atendente_id=os.atendente_id,
             mecanico_id=os.mecanico_id,
             data_abertura=os.data_abertura,
+            servicos=_servicos_da_os(os),
+            pecas=_pecas_da_os(os),
         )
 
 
