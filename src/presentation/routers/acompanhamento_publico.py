@@ -30,6 +30,7 @@ router = APIRouter(prefix="/acompanhamento", tags=["Acompanhamento público"])
 
 @router.post(
     "",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
     description=(
         "Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).\n\n"
         "O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.\n\n"
@@ -53,10 +54,6 @@ async def consultar_os(
     dados: ConsultaPublicaRequest,
     consultar: Annotated[ConsultarOSPublica, Depends(obter_consultar_os_publica)],
 ) -> AcompanhamentoResponse:
-    """Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).
-
-    O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.
-    """
     return await consultar_os_controller(dados, datetime.now(UTC), consultar)
 
 

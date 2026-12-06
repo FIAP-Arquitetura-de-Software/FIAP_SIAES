@@ -217,6 +217,7 @@ async def listar_os(
 
 @router.get(
     "/{id}",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
     description=(
         "Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a "
         "estimativa de entrega do momento da consulta (RF-15, RF-25).\n\n"
@@ -232,8 +233,6 @@ async def detalhar_os(
     _usuario: Annotated[UsuarioAutenticado, Depends(_CONSULTA)],
     detalhar: Annotated[DetalharOrdemServico, Depends(obter_detalhar_ordem_servico)],
 ) -> OSDetalheResponse:
-    """Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a
-    estimativa de entrega do momento da consulta (RF-15, RF-25)."""
     return await detalhar_os_controller(id, datetime.now(UTC), detalhar)
 
 
