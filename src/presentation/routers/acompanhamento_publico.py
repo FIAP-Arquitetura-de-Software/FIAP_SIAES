@@ -16,6 +16,7 @@ from presentation.controllers.acompanhamento_publico import (
     consultar_os_controller,
     rejeitar_orcamento_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.rate_limit import limite_publico
 from presentation.schemas.acompanhamento_publico import (
     AcompanhamentoResponse,
@@ -29,6 +30,13 @@ router = APIRouter(prefix="/acompanhamento", tags=["Acompanhamento público"])
 
 @router.post(
     "",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
+    description=(
+        "Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).\n\n"
+        "O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.\n\n"
+        "Correspondência dos status (ADR 0006):\n\n"
+        f"{TABELA_CORRESPONDENCIA_STATUS}"
+    ),
     responses={
         status.HTTP_404_NOT_FOUND: {
             "model": ErroResponse,
@@ -46,10 +54,6 @@ async def consultar_os(
     dados: ConsultaPublicaRequest,
     consultar: Annotated[ConsultarOSPublica, Depends(obter_consultar_os_publica)],
 ) -> AcompanhamentoResponse:
-    """Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).
-
-    O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.
-    """
     return await consultar_os_controller(dados, datetime.now(UTC), consultar)
 
 

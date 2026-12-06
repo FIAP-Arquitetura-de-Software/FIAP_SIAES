@@ -56,6 +56,7 @@ from presentation.controllers.ordem_servico import (
     remover_peca_controller,
     remover_servico_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.dependencies import exigir_perfis
 from presentation.schemas.erro import ErroResponse
 from presentation.schemas.ordem_servico import (
@@ -216,6 +217,13 @@ async def listar_os(
 
 @router.get(
     "/{id}",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
+    description=(
+        "Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a "
+        "estimativa de entrega do momento da consulta (RF-15, RF-25).\n\n"
+        "Correspondência dos status (ADR 0006):\n\n"
+        f"{TABELA_CORRESPONDENCIA_STATUS}"
+    ),
     responses={
         status.HTTP_404_NOT_FOUND: {"model": ErroResponse, "description": "OS não encontrada."}
     },
@@ -225,8 +233,6 @@ async def detalhar_os(
     _usuario: Annotated[UsuarioAutenticado, Depends(_CONSULTA)],
     detalhar: Annotated[DetalharOrdemServico, Depends(obter_detalhar_ordem_servico)],
 ) -> OSDetalheResponse:
-    """Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a
-    estimativa de entrega do momento da consulta (RF-15, RF-25)."""
     return await detalhar_os_controller(id, datetime.now(UTC), detalhar)
 
 

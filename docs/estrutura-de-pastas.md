@@ -40,6 +40,7 @@ src/
 │       └── jwt_token_service.py
 └── presentation/
     ├── main.py
+    ├── documentacao_openapi.py
     ├── controllers/
     ├── presenters/
     ├── routers/
