@@ -1,0 +1,152 @@
+# Entrega contínua no EKS disparada por PR mesclado na main com a label `deploy` ou
+# manualmente por workflow_dispatch (issue #212, ADR 0011, RNF-19).
+name: CD
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy no EKS
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'deploy'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: aws
+
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+
+    steps:
+      - name: Verificar se o deploy está habilitado
+        id: gate
+        run: |
+          if [ "${{ vars.DEPLOY_HABILITADO }}" != "true" ]; then
+            echo "habilitado=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Deploy ignorado"
+              echo ""
+              echo "A variável \`DEPLOY_HABILITADO\` no environment \`aws\` está diferente de \`true\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "habilitado=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.gate.outputs.habilitado == 'true'
+
+      - name: Autenticar no ECR, construir e publicar a imagem
+        if: steps.gate.outputs.habilitado == 'true'
+        id: ecr
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
+        run: |
+          if [ -z "$ECR_REPOSITORY_URL" ]; then
+            ECR_REPOSITORY_URL="$(aws ecr describe-repositories --repository-names siaes --query 'repositories[0].repositoryUri' --output text)"
+          fi
+          REGISTRY="${ECR_REPOSITORY_URL%%/*}"
+          aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
+          docker build -t "${ECR_REPOSITORY_URL}:${GITHUB_SHA}" .
+          docker push "${ECR_REPOSITORY_URL}:${GITHUB_SHA}"
+          echo "url=${ECR_REPOSITORY_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar acesso ao cluster EKS (update-kubeconfig)
+        if: steps.gate.outputs.habilitado == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
+        run: |
+          CLUSTER="${EKS_CLUSTER_NAME:-siaes-eks}"
+          aws eks update-kubeconfig --region "$AWS_DEFAULT_REGION" --name "$CLUSTER"
+
+      - name: Criar ou atualizar o Secret da aplicação
+        if: steps.gate.outputs.habilitado == 'true'
+        env:
+          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          WEBHOOK_API_KEY: ${{ secrets.WEBHOOK_API_KEY }}
+          SMTP_USUARIO: ${{ secrets.SMTP_USUARIO }}
+          SMTP_SENHA: ${{ secrets.SMTP_SENHA }}
+        run: |
+          kubectl apply -f k8s/base/namespace.yaml
+          kubectl create secret generic siaes-segredos \
+            --namespace siaes \
+            --from-literal="POSTGRES_USER=${POSTGRES_USER:-siaes}" \
+            --from-literal="POSTGRES_PASSWORD=${POSTGRES_PASSWORD}" \
+            --from-literal="JWT_SECRET_KEY=${JWT_SECRET_KEY}" \
+            --from-literal="ADMIN_PASSWORD=${ADMIN_PASSWORD}" \
+            --from-literal="WEBHOOK_API_KEY=${WEBHOOK_API_KEY}" \
+            --from-literal="SMTP_USUARIO=${SMTP_USUARIO}" \
+            --from-literal="SMTP_SENHA=${SMTP_SENHA}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+      - name: Preparar overlay aws com imagem do ECR e endpoint do RDS
+        if: steps.gate.outputs.habilitado == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          RDS_HOST: ${{ vars.RDS_HOST }}
+          ECR_URL: ${{ steps.ecr.outputs.url }}
+        run: |
+          if [ -z "$RDS_HOST" ]; then
+            RDS_HOST="$(aws rds describe-db-instances --db-instance-identifier siaes-postgres --query 'DBInstances[0].Endpoint.Address' --output text)"
+          fi
+          sed -i "s|REPLACE_ECR_REPOSITORY_URL|${ECR_URL}|g" k8s/overlays/aws/kustomization.yaml
+          sed -i "s|newTag: latest|newTag: ${GITHUB_SHA}|g" k8s/overlays/aws/kustomization.yaml
+          sed -i "s|REPLACE_RDS_HOST|${RDS_HOST}|g" k8s/overlays/aws/kustomization.yaml
+
+      - name: Executar Job de migration antes do rollout
+        if: steps.gate.outputs.habilitado == 'true'
+        run: |
+          kubectl delete job migration --namespace siaes --ignore-not-found
+          kubectl kustomize k8s/overlays/aws | python3 -c '
+          import sys, yaml
+          docs = [d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") in ("Namespace", "ConfigMap", "Job")]
+          print(yaml.safe_dump_all(docs))
+          ' | kubectl apply -f -
+          kubectl wait --for=condition=complete job/migration --namespace siaes --timeout=300s
+
+      - name: Aplicar manifestos do overlay aws e aguardar rollout
+        if: steps.gate.outputs.habilitado == 'true'
+        run: |
+          kubectl apply -k k8s/overlays/aws
+          kubectl rollout status deployment/api --namespace siaes --timeout=300s
+
+      - name: Verificar saúde da API pelo endereço do Service (GET /health)
+        if: steps.gate.outputs.habilitado == 'true'
+        run: |
+          LB_HOST=""
+          for i in $(seq 1 30); do
+            LB_HOST="$(kubectl get svc api --namespace siaes -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')"
+            if [ -n "$LB_HOST" ]; then
+              break
+            fi
+            sleep 10
+          done
+          test -n "$LB_HOST"
+          for i in $(seq 1 18); do
+            if curl -fsS "http://${LB_HOST}/health"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
