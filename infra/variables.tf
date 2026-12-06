@@ -69,3 +69,45 @@ variable "eks_max_size" {
   description = "Quantidade máxima de nós no node group do EKS."
   default     = 3
 }
+
+variable "rds_engine_version" {
+  type        = string
+  description = "Versão do PostgreSQL no RDS."
+  default     = "16"
+}
+
+variable "rds_instance_class" {
+  type        = string
+  description = "Classe da instância RDS."
+  default     = "db.t3.micro"
+}
+
+variable "rds_allocated_storage" {
+  type        = number
+  description = "Armazenamento alocado em GB para o RDS."
+  default     = 20
+}
+
+variable "rds_db_name" {
+  type        = string
+  description = "Nome do banco de dados inicial criado no RDS."
+  default     = "siaes"
+}
+
+variable "rds_username" {
+  type        = string
+  description = "Usuário administrador do PostgreSQL no RDS."
+  default     = "siaes"
+}
+
+variable "rds_password" {
+  type        = string
+  description = "Senha do PostgreSQL no RDS (informada por variável sensível/Secret)."
+  sensitive   = true
+}
+
+variable "ecr_repository_name" {
+  type        = string
+  description = "Nome do repositório ECR para a imagem da aplicação."
+  default     = "siaes"
+}
