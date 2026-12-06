@@ -16,13 +16,13 @@ from presentation.controllers.acompanhamento_publico import (
     consultar_os_controller,
     rejeitar_orcamento_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.rate_limit import limite_publico
 from presentation.schemas.acompanhamento_publico import (
     AcompanhamentoResponse,
     ConsultaPublicaRequest,
 )
 from presentation.schemas.erro import ErroResponse
-from presentation.schemas.ordem_servico import TABELA_CORRESPONDENCIA_STATUS
 
 # Rota pública (RF-25): sem JWT, com limite de requisições por IP (RNF-05).
 router = APIRouter(prefix="/acompanhamento", tags=["Acompanhamento público"])

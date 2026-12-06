@@ -56,10 +56,10 @@ from presentation.controllers.ordem_servico import (
     remover_peca_controller,
     remover_servico_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.dependencies import exigir_perfis
 from presentation.schemas.erro import ErroResponse
 from presentation.schemas.ordem_servico import (
-    TABELA_CORRESPONDENCIA_STATUS,
     AbrirOSRequest,
     AtribuirMecanicoRequest,
     CancelarOSRequest,
