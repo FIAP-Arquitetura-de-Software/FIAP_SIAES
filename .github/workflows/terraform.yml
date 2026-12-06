@@ -1,0 +1,135 @@
+# Validação e plano do Terraform em PRs que alteram infra/ e apply/destroy manuais (issue #210, ADR 0010).
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "Ação do Terraform a executar"
+        required: true
+        type: choice
+        options:
+          - apply
+          - destroy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validar:
+    name: Formatação e validação
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Verificar formatação (terraform fmt -check)
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - name: Validar configuração principal
+        working-directory: infra
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validar bootstrap do state
+        working-directory: infra/bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  plano:
+    name: Plano (terraform plan)
+    if: github.event_name == 'pull_request'
+    needs: validar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: aws
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        if: vars.DEPLOY_HABILITADO == 'true'
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Planejar alterações (terraform plan)
+        if: vars.DEPLOY_HABILITADO == 'true'
+        working-directory: infra
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TF_VAR_rds_password: ${{ secrets.POSTGRES_PASSWORD }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -input=false
+          terraform plan -input=false
+
+  executar:
+    name: Executar (${{ inputs.acao }})
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: aws
+
+    steps:
+      - name: Verificar se o deploy AWS está habilitado
+        if: vars.DEPLOY_HABILITADO != 'true'
+        run: |
+          echo "DEPLOY_HABILITADO não está definido como 'true' no environment aws."
+          exit 1
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Inicializar Terraform com backend S3
+        working-directory: infra
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -input=false
+
+      - name: Aplicar infraestrutura (terraform apply)
+        if: inputs.acao == 'apply'
+        working-directory: infra
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TF_VAR_rds_password: ${{ secrets.POSTGRES_PASSWORD }}
+        run: terraform apply -auto-approve -input=false
+
+      - name: Destruir infraestrutura (terraform destroy)
+        if: inputs.acao == 'destroy'
+        working-directory: infra
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+          TF_VAR_rds_password: ${{ secrets.POSTGRES_PASSWORD }}
+        run: terraform destroy -auto-approve -input=false
