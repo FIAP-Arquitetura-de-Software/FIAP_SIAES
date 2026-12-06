@@ -33,3 +33,39 @@ variable "private_subnet_cidrs" {
   description = "Blocos CIDR das 2 subnets privadas (RDS PostgreSQL, sem rota para a internet)."
   default     = ["10.0.11.0/24", "10.0.12.0/24"]
 }
+
+variable "lab_role_name" {
+  type        = string
+  description = "Nome da role pré-existente do AWS Academy Learner Lab usada pelo cluster e pelos nós."
+  default     = "LabRole"
+}
+
+variable "eks_version" {
+  type        = string
+  description = "Versão fixada do Kubernetes no cluster EKS."
+  default     = "1.31"
+}
+
+variable "eks_node_instance_type" {
+  type        = string
+  description = "Tipo de instância EC2 do node group gerenciado do EKS."
+  default     = "t3.medium"
+}
+
+variable "eks_desired_size" {
+  type        = number
+  description = "Quantidade desejada de nós no node group do EKS."
+  default     = 2
+}
+
+variable "eks_min_size" {
+  type        = number
+  description = "Quantidade mínima de nós no node group do EKS."
+  default     = 2
+}
+
+variable "eks_max_size" {
+  type        = number
+  description = "Quantidade máxima de nós no node group do EKS."
+  default     = 3
+}
