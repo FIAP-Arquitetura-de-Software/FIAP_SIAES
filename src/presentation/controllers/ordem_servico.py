@@ -28,9 +28,9 @@ from domain.value_objects.placa import Placa
 from domain.value_objects.status_os import StatusOS
 from presentation.presenters.ordem_servico import (
     apresentar_detalhe_os,
+    apresentar_listagem_os,
     apresentar_os,
     apresentar_os_itens,
-    apresentar_resumos_os,
 )
 from presentation.schemas.ordem_servico import (
     AbrirOSRequest,
@@ -40,8 +40,8 @@ from presentation.schemas.ordem_servico import (
     IncluirServicoRequest,
     OSDetalheResponse,
     OSItensResponse,
+    OSListaResponse,
     OSResponse,
-    OSResumoResponse,
 )
 
 
@@ -80,8 +80,10 @@ async def listar_os_controller(
     mecanico_id: UUID | None,
     abertura_de: datetime | None,
     abertura_ate: datetime | None,
-) -> list[OSResumoResponse]:
-    resumos = await caso_de_uso.executar(
+    limit: int = 50,
+    offset: int = 0,
+) -> OSListaResponse:
+    listagem = await caso_de_uso.executar(
         CriteriosDaListagem(
             documento=Documento.de_texto(documento) if documento else None,
             placa=Placa(placa) if placa else None,
@@ -89,9 +91,11 @@ async def listar_os_controller(
             mecanico_id=mecanico_id,
             abertura_de=abertura_de,
             abertura_ate=abertura_ate,
+            limit=limit,
+            offset=offset,
         )
     )
-    return apresentar_resumos_os(resumos)
+    return apresentar_listagem_os(listagem)
 
 
 async def detalhar_os_controller(
