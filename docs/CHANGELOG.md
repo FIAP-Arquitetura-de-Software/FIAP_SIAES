@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-03 — PR da issue #195 (webhook de decisão do orçamento)
+
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Webhook de decisão do orçamento (RF-28)", e a decisão "Documentação do Swagger" passou a citar o esquema `APIKeyHeader` do webhook. A seção 5.5 ganhou o código `NOTIFICACAO_DIVERGENTE` e o `401` da chave de API, e a seção 5.6, a regra da autenticação do webhook pela chave. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
+
+**Motivo:** cumprir a tarefa F2-06 do blueprint da Fase 2, com as ações do ADR 0007 nas seções 5.5, 5.6 e 8.1 do guia.
+
 ## 2026-12-03 — PR da issue #209 (validação dos manifestos Kubernetes no CI)
 
 **O que mudou:** a decisão "CI (GitHub Actions)" da seção 8.1 do guia ganhou o passo `kubectl kustomize` de cada overlay de `k8s/overlays/`, em todo PR. Um overlay que não renderiza faz o job falhar. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md) e [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
