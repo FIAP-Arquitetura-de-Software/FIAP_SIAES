@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-02 — PR da issue #201 (base dos manifestos Kubernetes)
+
+**O que mudou:** nova pasta `k8s/`, com a base do Kustomize (`k8s/base/`) e o `k8s/README.md`. A tabela da seção 3 do guia ganhou a linha dos manifestos Kubernetes, e `docs/estrutura-de-pastas.md` registra a pasta na árvore e na tabela das pastas criadas. Detalhes em [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
+**Motivo:** cumprir a tarefa F3-03 do blueprint da Fase 2 (RNF-17). A pasta já estava prevista no ADR 0012 e na seção 5.2 do blueprint; faltava registrá-la no guia, como pede a seção 3.
+
 ## 2026-12-02 — PR da issue #194 (registro das notificações de decisão do orçamento)
 
 **O que mudou:** a tabela de portas e adaptadores da seção 2.2 do guia ganhou `NotificacaoOrcamentoRepository` e `PostgresNotificacaoOrcamentoRepository`; a decisão "Migrations" da seção 8.1 e `docs/estrutura-de-pastas.md` passaram a citar a migration `0008`, que cria `notificacoes_orcamento`; a seção 5.7 cita a fixture `notificacoes_orcamento`. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
