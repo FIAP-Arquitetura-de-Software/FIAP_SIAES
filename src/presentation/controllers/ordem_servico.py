@@ -6,7 +6,12 @@ from application.use_cases.aprovar_orcamento_no_balcao import AprovarOrcamentoNo
 from application.use_cases.atribuir_mecanico import AtribuirMecanico
 from application.use_cases.cancelar_os import CancelarOS
 from application.use_cases.concluir_manutencao import ConcluirManutencao
-from application.use_cases.criar_os import CriarOS, DadosDoNovoCliente, DadosDoNovoVeiculo
+from application.use_cases.criar_os import (
+    CriarOS,
+    DadosDoNovoCliente,
+    DadosDoNovoVeiculo,
+    ItemPecaNaAbertura,
+)
 from application.use_cases.detalhar_ordem_servico import DetalharOrdemServico
 from application.use_cases.entregar_veiculo import EntregarVeiculo
 from application.use_cases.finalizar_orcamento import FinalizarOrcamento
@@ -59,6 +64,10 @@ async def abrir_os_controller(
             if dados.veiculo
             else None
         ),
+        servicos_ids=[item.servico_id for item in dados.servicos],
+        pecas_solicitadas=[
+            ItemPecaNaAbertura(item.peca_id, item.quantidade) for item in dados.pecas
+        ],
     )
     return apresentar_os(os)
 
