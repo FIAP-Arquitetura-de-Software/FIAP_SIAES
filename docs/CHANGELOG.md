@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-02 — PR da issue #199 (migration separada da subida da API)
+
+**O que mudou:** a decisão "Migrations" da seção 8.1 do guia deixa de aplicar `alembic upgrade head` no `CMD` do Dockerfile. O `CMD` executa só o Uvicorn, e o `docker-compose.yml` ganha o serviço `migration`, com a mesma imagem, do qual a `app` depende (`service_completed_successfully`). Detalhes em [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
+**Motivo:** cumprir a ação do ADR 0012 e a tarefa F3-01 do blueprint da Fase 2. Com várias réplicas da API no Kubernetes, cada uma rodaria a migration ao subir; separada, ela roda uma vez por subida no Compose e, no cluster, em um Job.
+
 ## 2026-11-29 — PR #228 (estrutura de DTOs, controllers e presenters)
 
 **O que mudou:** criadas as pastas `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/`, com atualização das seções 2, 3, 4.1 e 5.4 de `docs/guia-de-desenvolvimento.md`, de `docs/estrutura-de-pastas.md` e das seções 4 e 6 de `docs/ddd/c4-model.md`. Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` foram movidos para `src/application/dtos/ordem_servico.py`. Detalhes em [ADR 0002](adr/0002-clean-architecture-leve.md).
