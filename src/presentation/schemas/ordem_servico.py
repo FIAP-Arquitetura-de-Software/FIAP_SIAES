@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -40,6 +42,8 @@ class AbrirOSRequest(BaseModel):
     placa: str = Field(min_length=1, max_length=12, examples=["ABC1D23"])
     cliente: ClienteNovoRequest | None = None
     veiculo: VeiculoNovoRequest | None = None
+    servicos: list[IncluirServicoRequest] = Field(default_factory=list)
+    pecas: list[IncluirPecaRequest] = Field(default_factory=list)
 
 
 class OSResponse(BaseModel):
@@ -51,6 +55,8 @@ class OSResponse(BaseModel):
     atendente_id: UUID
     mecanico_id: UUID | None
     data_abertura: datetime
+    servicos: list[ItemServicoResponse]
+    pecas: list[ItemPecaResponse]
 
 
 class OSResumoResponse(BaseModel):
