@@ -1,0 +1,31 @@
+# Overlay do EKS na AWS (RNF-17, ADR 0012): imagem do ECR, endpoint do RDS no ConfigMap
+# e Service LoadBalancer para expor a API. O Mailpit da base permanece ClusterIP e é
+# acessado por `kubectl port-forward -n siaes svc/mailpit 8025:8025`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+# Substituída no pipeline de CD (cd.yml) pela URL do ECR e tag do commit (`kustomize edit set image`).
+images:
+  - name: siaes
+    newName: REPLACE_ECR_REPOSITORY_URL
+    newTag: latest
+
+patches:
+  - target:
+      kind: Service
+      name: api
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer
+  # O host do RDS é preenchido pelo pipeline de CD a partir do output `rds_address` do Terraform.
+  - target:
+      kind: ConfigMap
+      name: siaes-config
+    patch: |-
+      - op: replace
+        path: /data/POSTGRES_HOST
+        value: REPLACE_RDS_HOST
