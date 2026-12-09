@@ -1,40 +1,17 @@
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, replace
-from datetime import datetime
+from dataclasses import replace
 from uuid import UUID
 
-from domain.entities.cliente import Cliente
-from domain.entities.ordem_servico import OrdemServico
-from domain.entities.usuario import Usuario
-from domain.entities.veiculo import Veiculo
+from application.dtos.ordem_servico import (
+    CriteriosDaListagem,
+    ListagemDeOrdensServico,
+    ResumoDaOrdemServico,
+)
 from domain.repositories.cliente_repository import ClienteRepository
 from domain.repositories.ordem_servico_repository import OrdemServicoRepository
 from domain.repositories.usuario_repository import UsuarioRepository
 from domain.repositories.veiculo_repository import VeiculoRepository
-from domain.value_objects.documento import Documento
 from domain.value_objects.filtro_ordens_servico import FiltroOrdensServico
-from domain.value_objects.placa import Placa
-from domain.value_objects.status_os import StatusOS
-
-
-@dataclass(frozen=True)
-class CriteriosDaListagem:
-    """Critérios como chegam da requisição, antes de documento e placa virarem identificadores."""
-
-    documento: Documento | None = None
-    placa: Placa | None = None
-    status: StatusOS | None = None
-    mecanico_id: UUID | None = None
-    abertura_de: datetime | None = None
-    abertura_ate: datetime | None = None
-
-
-@dataclass(frozen=True)
-class ResumoDaOrdemServico:
-    os: OrdemServico
-    cliente: Cliente
-    veiculo: Veiculo
-    mecanico: Usuario | None
 
 
 class ListarOrdensServico:
@@ -56,7 +33,7 @@ class ListarOrdensServico:
         self._veiculos = veiculos
         self._usuarios = usuarios
 
-    async def executar(self, criterios: CriteriosDaListagem) -> list[ResumoDaOrdemServico]:
+    async def executar(self, criterios: CriteriosDaListagem) -> ListagemDeOrdensServico:
         filtro = FiltroOrdensServico(
             status=criterios.status,
             mecanico_id=criterios.mecanico_id,
@@ -66,17 +43,23 @@ class ListarOrdensServico:
         if criterios.documento is not None:
             cliente = await self._clientes.buscar_por_documento(criterios.documento)
             if cliente is None:
-                return []
+                return ListagemDeOrdensServico(
+                    itens=(), total=0, limit=criterios.limit, offset=criterios.offset
+                )
             filtro = replace(filtro, cliente_id=cliente.id)
         if criterios.placa is not None:
             veiculos_da_placa = await self._veiculos.listar_por_placa(criterios.placa)
             if not veiculos_da_placa:
-                return []
+                return ListagemDeOrdensServico(
+                    itens=(), total=0, limit=criterios.limit, offset=criterios.offset
+                )
             filtro = replace(
                 filtro, veiculos_ids=frozenset(veiculo.id for veiculo in veiculos_da_placa)
             )
 
-        ordens = await self._ordens.listar(filtro)
+        ordens, total = await self._ordens.listar(
+            filtro, limit=criterios.limit, offset=criterios.offset
+        )
         clientes = await _buscar_todos(
             {os.cliente_id for os in ordens}, self._clientes.buscar_por_id
         )
@@ -87,15 +70,18 @@ class ListarOrdensServico:
             {os.mecanico_id for os in ordens if os.mecanico_id is not None},
             self._usuarios.buscar_por_id,
         )
-        return [
-            ResumoDaOrdemServico(
+        itens = tuple(
+            ResumoDaOrdemServico.de_entidades(
                 os=os,
                 cliente=clientes[os.cliente_id],
                 veiculo=veiculos[os.veiculo_id],
                 mecanico=mecanicos.get(os.mecanico_id),
             )
             for os in ordens
-        ]
+        )
+        return ListagemDeOrdensServico(
+            itens=itens, total=total, limit=criterios.limit, offset=criterios.offset
+        )
 
 
 async def _buscar_todos[T](
