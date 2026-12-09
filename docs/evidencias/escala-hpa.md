@@ -62,7 +62,7 @@ Os critérios de aceite da issue #203 foram cumpridos: a subida de 2 para mais r
 | Mediana | 510 ms |
 | p95 | 2.500 ms |
 
-O Locust saiu com código 1, porque o p95 passou dos 500 ms do RNF-10. Esse teste não mede o RNF-10: a carga foi escolhida para saturar a CPU e disparar o HPA, e com 6 réplicas a CPU continuou acima da meta. As rotas mais lentas foram a listagem de OS (p95 de 2.700 ms) e a listagem filtrada (2.800 ms). A listagem não tem paginação, e cada abertura de OS do cenário aumenta a lista que as próximas listagens devolvem. O login (p95 de 8.100 ms) concentra os 50 cálculos de bcrypt na entrada dos usuários. O relatório completo está em [desempenho/relatorio-locust-hpa.html](desempenho/relatorio-locust-hpa.html).
+O Locust saiu com código 1, porque o p95 passou dos 500 ms do RNF-10. Esse teste não mede o RNF-10: a carga foi escolhida para saturar a CPU e disparar o HPA, e com 6 réplicas a CPU continuou acima da meta. As rotas mais lentas foram a listagem de OS (p95 de 2.700 ms) e a listagem filtrada (2.800 ms). Na medição de 02/12, anterior à paginação do #239, a listagem devolvia todas as OS, e cada abertura de OS do cenário aumentava a lista que as próximas listagens devolviam. O login (p95 de 8.100 ms) concentra os 50 cálculos de bcrypt na entrada dos usuários. O relatório completo está em [desempenho/relatorio-locust-hpa.html](desempenho/relatorio-locust-hpa.html).
 
 ## Limitações
 
