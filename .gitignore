@@ -36,3 +36,9 @@ Thumbs.db
 
 # Enunciado do Tech Challenge (material da FIAP, mantido apenas localmente)
 Fase 1 - Tech Challenge.pdf
+
+# Terraform (RNF-06, ADR 0010)
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform/
