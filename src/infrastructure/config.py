@@ -5,6 +5,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 TextoObrigatorio = Annotated[str, Field(min_length=1)]
 SegredoObrigatorio = Annotated[SecretStr, Field(min_length=1)]
+# A rota do webhook não tem limite de requisições: a chave é a única barreira contra tentativas
+# repetidas (ADR 0007).
+ChaveDoWebhook = Annotated[SecretStr, Field(min_length=32)]
 
 
 class ConfiguracaoInvalida(Exception):
@@ -42,7 +45,7 @@ class Configuracao(BaseSettings):
 
     rate_limit_publico: TextoObrigatorio = "10/minute"
 
-    webhook_api_key: SegredoObrigatorio
+    webhook_api_key: ChaveDoWebhook
 
     @model_validator(mode="after")
     def _exigir_senhas_de_demonstracao(self) -> Self:
