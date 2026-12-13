@@ -13,6 +13,7 @@ VARIAVEIS_VALIDAS = {
     "POSTGRES_PASSWORD": "senha-do-banco",
     "JWT_SECRET_KEY": "chave-de-teste-com-pelo-menos-32-bytes!!",
     "ADMIN_PASSWORD": "senha-do-admin",
+    "WEBHOOK_API_KEY": "chave-do-webhook-de-teste-com-32-caracteres",
     "SMTP_HOST": "mailpit",
     "SMTP_PORTA": "1025",
     "EMAIL_REMETENTE": "nao-responda@siaes.local",
@@ -77,11 +78,25 @@ def test_variavel_obrigatoria_ausente_impede_o_carregamento(ambiente, nome):
     assert nome in str(erro)
 
 
-@pytest.mark.parametrize("nome", ["POSTGRES_PASSWORD", "JWT_SECRET_KEY", "ADMIN_PASSWORD"])
+@pytest.mark.parametrize(
+    "nome", ["POSTGRES_PASSWORD", "JWT_SECRET_KEY", "ADMIN_PASSWORD", "WEBHOOK_API_KEY"]
+)
 def test_segredo_vazio_como_no_env_example_impede_o_carregamento(ambiente, nome):
     ambiente.setenv(nome, "")
 
     assert _erro_ao_carregar().variaveis == [nome]
+
+
+def test_chave_do_webhook_com_menos_de_32_caracteres_impede_o_carregamento(ambiente):
+    ambiente.setenv("WEBHOOK_API_KEY", "x" * 31)
+
+    assert _erro_ao_carregar().variaveis == ["WEBHOOK_API_KEY"]
+
+
+def test_chave_do_webhook_com_32_caracteres_e_aceita(ambiente):
+    ambiente.setenv("WEBHOOK_API_KEY", "x" * 32)
+
+    assert carregar_configuracao().webhook_api_key.get_secret_value() == "x" * 32
 
 
 def test_lista_todas_as_variaveis_ausentes(ambiente):

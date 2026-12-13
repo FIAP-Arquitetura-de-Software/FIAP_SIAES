@@ -37,6 +37,9 @@ from application.use_cases.consultar_os_publica import ConsultarOSPublica
 from application.use_cases.criar_carga_inicial import CriarCargaInicial, SenhasDaCargaInicial
 from application.use_cases.criar_dados_de_demonstracao import CriarDadosDeDemonstracao
 from application.use_cases.criar_os import CriarOS
+from application.use_cases.decidir_orcamento_por_notificacao import (
+    DecidirOrcamentoPorNotificacao,
+)
 from application.use_cases.desativar_usuario import DesativarUsuario
 from application.use_cases.detalhar_cliente import DetalharCliente
 from application.use_cases.detalhar_ordem_servico import DetalharOrdemServico
@@ -91,6 +94,9 @@ from infrastructure.database.verificador_do_banco import VerificadorDoBancoSqlAl
 from infrastructure.notificacoes.smtp_notificador_de_status import SmtpNotificadorDeStatus
 from infrastructure.repositories.postgres_cliente_repository import PostgresClienteRepository
 from infrastructure.repositories.postgres_estoque_repository import PostgresEstoqueRepository
+from infrastructure.repositories.postgres_notificacao_orcamento_repository import (
+    PostgresNotificacaoOrcamentoRepository,
+)
 from infrastructure.repositories.postgres_ordem_servico_repository import (
     PostgresOrdemServicoRepository,
 )
@@ -121,6 +127,7 @@ def montar_dependencias(app: FastAPI) -> None:
     )
     app.state.password_hasher = BcryptPasswordHasher()
     app.state.verificador_do_banco = VerificadorDoBancoSqlAlchemy(engine)
+    app.state.chave_do_webhook = configuracao.webhook_api_key.get_secret_value()
     app.state.senhas_da_carga_inicial = _senhas_da_carga_inicial(configuracao)
     app.state.seed_demo = configuracao.seed_demo
     app.state.fabricas_de_handlers = _fabricas_de_handlers()
@@ -160,6 +167,10 @@ def obter_token_service(request: Request) -> TokenService:
 
 def obter_verificador_do_banco(request: Request) -> VerificadorDoBanco:
     return request.app.state.verificador_do_banco
+
+
+def obter_chave_do_webhook(request: Request) -> str:
+    return request.app.state.chave_do_webhook
 
 
 class AvisoAoCliente:
@@ -356,12 +367,14 @@ obter_excluir_veiculo = _com_repositorio_de_veiculos(ExcluirVeiculo)
 def _com_abertura_de_os[T](
     caso_de_uso: Callable[..., T],
 ) -> Callable[[Request], AsyncIterator[T]]:
-    """Cliente, veículo e OS na mesma sessão: a abertura grava tudo ou nada (RNF-08)."""
+    """Cliente, veículo, OS e itens na mesma sessão: a abertura grava tudo ou nada (RNF-08)."""
     return _por_requisicao(
         lambda sessao, _: caso_de_uso(
             PostgresClienteRepository(sessao),
             PostgresVeiculoRepository(sessao),
             PostgresOrdemServicoRepository(sessao),
+            PostgresServicoRepository(sessao),
+            PostgresPecaRepository(sessao),
         )
     )
 
@@ -463,6 +476,16 @@ obter_rejeitar_orcamento = _por_requisicao(
         RejeitarOrcamento(
             _localizar_os_do_titular(sessao),
             PostgresOrdemServicoRepository(sessao),
+            _eventos_da_requisicao(sessao, estado),
+        ),
+        sessao,
+    )
+)
+obter_decidir_orcamento_por_notificacao = _por_requisicao(
+    lambda sessao, estado: com_repeticao_em_impasse(
+        DecidirOrcamentoPorNotificacao(
+            PostgresOrdemServicoRepository(sessao),
+            PostgresNotificacaoOrcamentoRepository(sessao),
             _eventos_da_requisicao(sessao, estado),
         ),
         sessao,

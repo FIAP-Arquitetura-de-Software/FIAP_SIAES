@@ -27,6 +27,7 @@ from domain.exceptions import (
     PecasPendentes,
     TransicaoDeStatusInvalida,
 )
+from domain.value_objects.decisao_orcamento import DecisaoOrcamento
 from domain.value_objects.numero_os import NumeroOS
 from domain.value_objects.orcamento import Orcamento
 from domain.value_objects.origem_transicao import OrigemTransicao
@@ -297,6 +298,14 @@ class OrdemServico:
         self._descartar_pendencias()
         self._acumular_os_cancelada(baixa_ja_realizada=False)
 
+    def decidir_orcamento(self, decisao: DecisaoOrcamento) -> None:
+        """Decisão informada por um sistema externo, pelo webhook: o histórico grava a origem
+        `CLIENTE`, sem usuário, como na rota pública (RF-28)."""
+        if decisao is DecisaoOrcamento.APROVADO:
+            self.aprovar_orcamento()
+        else:
+            self.rejeitar_orcamento()
+
     def liberar_para_execucao(self) -> None:
         """A OS só sai de `AGUARDANDO_PECA` quando todas as peças estão reservadas (RF-19)."""
         self._validar_transicao(StatusOS.AGUARDANDO_EXECUCAO, de={StatusOS.AGUARDANDO_PECA})
@@ -445,7 +454,7 @@ class OrdemServico:
         return item
 
     def _exigir_itens_editaveis(self) -> None:
-        if self.status != StatusOS.EM_DIAGNOSTICO:
+        if self.status not in (StatusOS.RECEBIDA, StatusOS.EM_DIAGNOSTICO):
             raise ItensBloqueados(self.status)
 
     def _descartar_pendencias(self) -> None:

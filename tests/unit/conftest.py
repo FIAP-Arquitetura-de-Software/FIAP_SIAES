@@ -5,6 +5,7 @@ from application.ports.password_hasher import PasswordHasher
 from domain.events.saldo_peca_atualizado_event import SaldoPecaAtualizadoEvent
 from domain.repositories.cliente_repository import ClienteRepository
 from domain.repositories.estoque_repository import EstoqueRepository
+from domain.repositories.notificacao_orcamento_repository import NotificacaoOrcamentoRepository
 from domain.repositories.ordem_servico_repository import OrdemServicoRepository
 from domain.repositories.peca_repository import PecaRepository
 from domain.repositories.servico_repository import ServicoRepository
@@ -123,6 +124,22 @@ def servicos() -> ServicoRepositoryEmMemoria:
     return ServicoRepositoryEmMemoria()
 
 
+class NotificacaoOrcamentoRepositoryEmMemoria(NotificacaoOrcamentoRepository):
+    def __init__(self):
+        self.dados = {}
+
+    async def salvar(self, notificacao):
+        self.dados[notificacao.id_notificacao] = notificacao
+
+    async def buscar_por_id_notificacao(self, id_notificacao):
+        return self.dados.get(id_notificacao)
+
+
+@pytest.fixture
+def notificacoes_orcamento() -> NotificacaoOrcamentoRepositoryEmMemoria:
+    return NotificacaoOrcamentoRepositoryEmMemoria()
+
+
 class PecaRepositoryEmMemoria(PecaRepository):
     def __init__(self):
         self.dados = {}
@@ -179,9 +196,14 @@ class OrdemServicoRepositoryEmMemoria(OrdemServicoRepository):
     async def buscar_por_numero(self, numero):
         return next((os for os in self.dados.values() if os.numero == numero), None)
 
-    async def listar(self, filtro):
-        selecionadas = (os for os in self.dados.values() if _atende(os, filtro))
-        return sorted(selecionadas, key=lambda os: os.data_abertura, reverse=True)
+    async def listar(self, filtro, limit=50, offset=0):
+        from domain.value_objects.prioridade_status_os import PrioridadeStatusOS
+
+        selecionadas = sorted(
+            (os for os in self.dados.values() if _atende(os, filtro)),
+            key=lambda os: (PrioridadeStatusOS.peso(os.status), os.data_abertura, os.id),
+        )
+        return selecionadas[offset : offset + limit], len(selecionadas)
 
     async def listar_finalizadas(self, finalizadas_de, finalizadas_ate):
         finalizadas = [
@@ -203,8 +225,15 @@ class OrdemServicoRepositoryEmMemoria(OrdemServicoRepository):
 
 
 def _atende(os, filtro):
+    from domain.value_objects.prioridade_status_os import STATUS_ENCERRADOS
+
+    status_valido = (
+        os.status == filtro.status
+        if filtro.status is not None
+        else (filtro.incluir_encerradas or os.status not in STATUS_ENCERRADOS)
+    )
     return (
-        (filtro.status is None or os.status == filtro.status)
+        status_valido
         and (filtro.mecanico_id is None or os.mecanico_id == filtro.mecanico_id)
         and (filtro.cliente_id is None or os.cliente_id == filtro.cliente_id)
         and (filtro.veiculos_ids is None or os.veiculo_id in filtro.veiculos_ids)

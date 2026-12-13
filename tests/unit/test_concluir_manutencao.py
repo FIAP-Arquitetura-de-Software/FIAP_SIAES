@@ -53,9 +53,9 @@ async def test_mecanico_atribuido_conclui_e_a_conclusao_e_salva(concluir, ordens
     concluida = transicao.resultado
     assert [aviso.status_novo for aviso in transicao.notificacoes] == [StatusOS.FINALIZADA]
 
-    assert concluida.status is StatusOS.FINALIZADA
-    assert concluida.data_finalizacao >= ANTES
-    assert (concluida.historico[-1].status_novo, concluida.historico[-1].usuario_id) == (
+    assert concluida.status == "FINALIZADA"
+    assert os.data_finalizacao >= ANTES
+    assert (os.historico[-1].status_novo, os.historico[-1].usuario_id) == (
         StatusOS.FINALIZADA,
         mecanico.id,
     )
@@ -67,7 +67,7 @@ async def test_gerente_conclui_a_manutencao_de_qualquer_os(concluir, ordens, usu
     gerente = await _usuario(usuarios, PerfilUsuario.GERENTE)
     os = await _os(ordens, mecanico)
 
-    assert (await concluir.executar(os.id, gerente.id)).resultado.status is StatusOS.FINALIZADA
+    assert (await concluir.executar(os.id, gerente.id)).resultado.status == "FINALIZADA"
 
 
 async def test_outro_mecanico_nao_conclui(concluir, ordens, usuarios):
