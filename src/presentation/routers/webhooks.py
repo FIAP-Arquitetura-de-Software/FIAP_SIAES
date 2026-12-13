@@ -3,7 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
 from application.use_cases.decidir_orcamento_por_notificacao import DecidirOrcamentoPorNotificacao
-from presentation.container import obter_decidir_orcamento_por_notificacao
+from presentation.container import (
+    AvisoAoCliente,
+    obter_aviso_ao_cliente,
+    obter_decidir_orcamento_por_notificacao,
+)
 from presentation.controllers.notificacao_orcamento import (
     decidir_orcamento_por_notificacao_controller,
 )
@@ -51,10 +55,11 @@ async def decidir_orcamento(
         DecidirOrcamentoPorNotificacao,
         Depends(obter_decidir_orcamento_por_notificacao, scope="function"),
     ],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> NotificacaoOrcamentoResponse:
     """Um sistema externo informa a decisão do cliente sobre o orçamento, com a chave no
     cabeçalho `X-API-Key` (RF-28). `APROVADO` leva a OS a `AGUARDANDO_EXECUCAO`, ou a
     `AGUARDANDO_PECA` se houver peça pendente; `RECUSADO` a cancela e devolve as peças reservadas
     ao estoque. O reenvio com o mesmo `id_notificacao`, a mesma OS e a mesma decisão devolve a
     resposta original, sem efeito novo."""
-    return await decidir_orcamento_por_notificacao_controller(dados, decidir)
+    return await decidir_orcamento_por_notificacao_controller(dados, decidir, aviso)

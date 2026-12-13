@@ -1,4 +1,7 @@
 import logging
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from dataclasses import dataclass
 from datetime import datetime
 
 from application.ports.notificador_de_status import NotificadorDeStatus
@@ -12,6 +15,10 @@ from domain.value_objects.valor import Valor
 
 logger = logging.getLogger(__name__)
 
+AbrirLeitura = Callable[
+    [], AbstractAsyncContextManager[tuple[OrdemServicoRepository, ClienteRepository]]
+]
+
 _STATUS_PARA_O_CLIENTE = {
     StatusOS.AGUARDANDO_APROVACAO: "Orçamento aguardando aprovação",
     StatusOS.EM_EXECUCAO: "Serviço em execução",
@@ -20,44 +27,57 @@ _STATUS_PARA_O_CLIENTE = {
 }
 
 
+@dataclass(frozen=True)
+class _Email:
+    destinatario: str
+    assunto: str
+    corpo: str
+
+
 class NotificarClienteDaMudancaDeStatus:
     """Envia ao cliente o e-mail da mudança de status, depois da confirmação da transição (RF-29).
 
     Roda fora da requisição (ADR 0008): uma falha não chega a ninguém, então é registrada em log
     com o número da OS e o status, sem a mensagem do erro, que pode trazer o e-mail do cliente.
     Não há nova tentativa.
+
+    A leitura bloqueia a OS (`buscar_por_id`), então termina antes do envio: um servidor SMTP lento
+    não pode segurar as transições seguintes da mesma OS.
     """
 
     def __init__(
         self,
-        ordens: OrdemServicoRepository,
-        clientes: ClienteRepository,
+        abrir_leitura: AbrirLeitura,
         notificador: NotificadorDeStatus,
         url_publica: str,
     ):
-        self._ordens = ordens
-        self._clientes = clientes
+        self._abrir_leitura = abrir_leitura
         self._notificador = notificador
         self._url_publica = url_publica.rstrip("/")
 
     async def executar(self, evento: StatusOSAlteradoEvent, momento: datetime) -> None:
         try:
-            await self._notificar(evento, momento)
+            email = await self._montar_email(evento, momento)
+            await self._notificador.enviar(
+                destinatario=email.destinatario, assunto=email.assunto, corpo=email.corpo
+            )
         except Exception as erro:
             logger.error(
-                "Falha ao enviar o e-mail da OS %s com o status %s (%s).",
+                "Falha ao enviar o e-mail da OS %s com o status %s (%s, código SMTP %s).",
                 evento.numero.valor,
                 evento.status_novo.value,
                 type(erro).__name__,
+                getattr(erro, "smtp_code", None),
             )
 
-    async def _notificar(self, evento: StatusOSAlteradoEvent, momento: datetime) -> None:
-        os = await self._ordens.buscar_por_id(evento.os_id)
-        if os is None:
-            raise EntidadeNaoEncontrada("Ordem de serviço", evento.os_id)
-        cliente = await self._clientes.buscar_por_id(os.cliente_id)
-        if cliente is None:
-            raise EntidadeNaoEncontrada("Cliente", os.cliente_id)
+    async def _montar_email(self, evento: StatusOSAlteradoEvent, momento: datetime) -> _Email:
+        async with self._abrir_leitura() as (ordens, clientes):
+            os = await ordens.buscar_por_id(evento.os_id)
+            if os is None:
+                raise EntidadeNaoEncontrada("Ordem de serviço", evento.os_id)
+            cliente = await clientes.buscar_por_id(os.cliente_id)
+            if cliente is None:
+                raise EntidadeNaoEncontrada("Cliente", os.cliente_id)
         numero = evento.numero.valor
         status = _STATUS_PARA_O_CLIENTE[evento.status_novo]
         corpo = "\n\n".join(
@@ -69,9 +89,7 @@ class NotificarClienteDaMudancaDeStatus:
                 "Para consultar, informe o número da OS e o seu CPF ou CNPJ.",
             ]
         )
-        await self._notificador.enviar(
-            destinatario=cliente.email, assunto=f"SIAES - OS {numero}: {status}", corpo=corpo
-        )
+        return _Email(cliente.email, f"SIAES - OS {numero}: {status}", corpo)
 
 
 def _detalhe_do_status(os: OrdemServico, status: StatusOS, momento: datetime) -> str:

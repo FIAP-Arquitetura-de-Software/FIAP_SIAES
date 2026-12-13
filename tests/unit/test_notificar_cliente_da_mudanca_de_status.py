@@ -1,4 +1,6 @@
 import logging
+import smtplib
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -76,9 +78,19 @@ def _servico(valor: str) -> Servico:
     )
 
 
+def _caso_de_uso(
+    ordens, clientes, notificador, url_publica=URL_PUBLICA
+) -> NotificarClienteDaMudancaDeStatus:
+    @asynccontextmanager
+    async def abrir_leitura():
+        yield ordens, clientes
+
+    return NotificarClienteDaMudancaDeStatus(abrir_leitura, notificador, url_publica)
+
+
 async def _notificar(ordens, clientes, notificador, os: OrdemServico) -> None:
     [evento] = os.collect_eventos_de_notificacao()
-    caso_de_uso = NotificarClienteDaMudancaDeStatus(ordens, clientes, notificador, URL_PUBLICA)
+    caso_de_uso = _caso_de_uso(ordens, clientes, notificador)
     await caso_de_uso.executar(evento, MOMENTO)
 
 
@@ -119,7 +131,7 @@ async def test_inicio_sem_estimativa_quando_a_os_ja_foi_cancelada_antes_do_envio
     os.iniciar_execucao(GERENTE)
     [inicio] = os.collect_eventos_de_notificacao()
     os.cancelar(GERENTE.id, "Peça com defeito")
-    caso_de_uso = NotificarClienteDaMudancaDeStatus(ordens, clientes, notificador, URL_PUBLICA)
+    caso_de_uso = _caso_de_uso(ordens, clientes, notificador)
 
     await caso_de_uso.executar(inicio, MOMENTO)
 
@@ -165,9 +177,7 @@ async def test_corpo_traz_o_link_com_o_numero_e_nunca_o_documento(
 ):
     os = await _os(ordens, cliente, StatusOS.EM_EXECUCAO)
     os.concluir_manutencao(GERENTE)
-    caso_de_uso = NotificarClienteDaMudancaDeStatus(
-        ordens, clientes, notificador, URL_PUBLICA + "/"
-    )
+    caso_de_uso = _caso_de_uso(ordens, clientes, notificador, URL_PUBLICA + "/")
 
     await caso_de_uso.executar(os.collect_eventos_de_notificacao()[0], MOMENTO)
 
@@ -200,7 +210,7 @@ async def test_os_inexistente_nao_envia_e_vai_ao_log(ordens, clientes, notificad
         status_anterior=StatusOS.EM_EXECUCAO,
         status_novo=StatusOS.FINALIZADA,
     )
-    caso_de_uso = NotificarClienteDaMudancaDeStatus(ordens, clientes, notificador, URL_PUBLICA)
+    caso_de_uso = _caso_de_uso(ordens, clientes, notificador)
 
     with caplog.at_level(logging.ERROR):
         await caso_de_uso.executar(evento, MOMENTO)
@@ -221,3 +231,40 @@ async def test_cliente_inexistente_nao_envia(ordens, clientes, notificador, capl
 
     assert notificador.enviados == []
     assert NUMERO in caplog.text
+
+
+async def test_envia_so_depois_de_encerrar_a_leitura_que_bloqueia_a_os(ordens, clientes, cliente):
+    passos = []
+
+    @asynccontextmanager
+    async def abrir_leitura():
+        yield ordens, clientes
+        passos.append("leitura encerrada")
+
+    class NotificadorQueRegistra(NotificadorDeStatus):
+        async def enviar(self, *, destinatario, assunto, corpo):
+            passos.append("envio")
+
+    os = await _os(ordens, cliente, StatusOS.EM_EXECUCAO)
+    os.concluir_manutencao(GERENTE)
+    caso_de_uso = NotificarClienteDaMudancaDeStatus(
+        abrir_leitura, NotificadorQueRegistra(), URL_PUBLICA
+    )
+
+    await caso_de_uso.executar(os.collect_eventos_de_notificacao()[0], MOMENTO)
+
+    assert passos == ["leitura encerrada", "envio"]
+
+
+async def test_log_da_falha_traz_o_codigo_smtp_sem_a_mensagem_do_servidor(
+    ordens, clientes, cliente, caplog
+):
+    os = await _os(ordens, cliente, StatusOS.EM_EXECUCAO)
+    os.concluir_manutencao(GERENTE)
+    recusa = smtplib.SMTPResponseException(535, f"recusado para {EMAIL}")
+
+    with caplog.at_level(logging.ERROR):
+        await _notificar(ordens, clientes, NotificadorFalso(recusa), os)
+
+    assert "código SMTP 535" in caplog.text
+    assert EMAIL not in caplog.text

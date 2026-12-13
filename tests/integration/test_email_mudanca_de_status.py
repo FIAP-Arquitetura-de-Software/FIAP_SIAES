@@ -112,6 +112,30 @@ async def test_orcamento_e_rejeicao_publica_enviam_um_email_cada(
     assert "O orçamento foi recusado." in emails_enviados[1]["corpo"]
 
 
+async def test_recusa_pelo_webhook_envia_um_so_email_mesmo_com_reenvio(
+    cliente_http, equipe, emails_enviados
+):
+    os = await _abrir_os(cliente_http, equipe)
+    await _concluir_orcamento(cliente_http, equipe, os)
+    emails_enviados.clear()
+
+    for _ in range(2):
+        resposta = await cliente_http.post(
+            "/webhooks/orcamento",
+            json={
+                "id_notificacao": "pagamento-9f2c",
+                "numero_os": os["numero"],
+                "decisao": "RECUSADO",
+            },
+            headers={"X-API-Key": app.state.chave_do_webhook},
+        )
+        assert resposta.status_code == 200
+
+    [enviado] = emails_enviados
+    assert enviado["assunto"] == f"SIAES - OS {os['numero']}: Ordem de serviço cancelada"
+    assert "O orçamento foi recusado." in enviado["corpo"]
+
+
 async def test_transicao_recusada_nao_envia_email(cliente_http, equipe, emails_enviados):
     os = await _abrir_os(cliente_http, equipe)
     await _cancelar(cliente_http, equipe, os)

@@ -63,7 +63,7 @@ async def _os(ordens, status=StatusOS.AGUARDANDO_APROVACAO, numero=NUMERO, pecas
 async def test_aprovado_leva_a_os_a_aguardando_execucao_com_origem_cliente(decidir, ordens):
     os = await _os(ordens)
 
-    resposta = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)
+    resposta = (await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)).resultado
 
     assert (resposta.numero_os, resposta.status, resposta.id_notificacao) == (
         NUMERO,
@@ -84,7 +84,7 @@ async def test_recusado_cancela_a_os_e_devolve_as_reservas(decidir, ordens, esto
     await estoques.salvar(estoque)
     os = await _os(ordens, pecas=[_peca_reservada(peca_id, 2)])
 
-    resposta = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.RECUSADO)
+    resposta = (await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.RECUSADO)).resultado
 
     assert resposta.status is StatusOS.CANCELADA
     assert os.status is StatusOS.CANCELADA
@@ -96,7 +96,7 @@ async def test_registra_a_notificacao_com_o_status_resultante(
 ):
     await _os(ordens)
 
-    resposta = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)
+    resposta = (await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)).resultado
 
     registrada = await notificacoes_orcamento.buscar_por_id_notificacao(ID_NOTIFICACAO)
     assert (registrada.numero_os, registrada.decisao, registrada.status_resultante) == (
@@ -109,10 +109,10 @@ async def test_registra_a_notificacao_com_o_status_resultante(
 
 async def test_reenvio_identico_devolve_a_resposta_original_sem_nova_transicao(decidir, ordens):
     os = await _os(ordens)
-    original = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)
+    original = (await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)).resultado
     tamanho_do_historico = len(os.historico)
 
-    reenvio = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)
+    reenvio = (await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)).resultado
 
     assert reenvio == original
     assert len(os.historico) == tamanho_do_historico
@@ -140,7 +140,9 @@ async def test_mesmo_id_com_outra_os_e_divergente_e_nao_altera_a_outra_os(decidi
 async def test_aceita_o_numero_em_minusculas_e_com_espacos(decidir, ordens):
     await _os(ordens)
 
-    resposta = await decidir.executar(ID_NOTIFICACAO, " 529-7f3a9c2b ", DecisaoOrcamento.APROVADO)
+    resposta = (
+        await decidir.executar(ID_NOTIFICACAO, " 529-7f3a9c2b ", DecisaoOrcamento.APROVADO)
+    ).resultado
 
     assert resposta.numero_os == NUMERO
 
@@ -160,3 +162,13 @@ async def test_os_fora_de_aguardando_aprovacao_recusa_e_nao_registra(
         await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.APROVADO)
 
     assert await notificacoes_orcamento.buscar_por_id_notificacao(ID_NOTIFICACAO) is None
+
+
+async def test_recusa_avisa_o_cliente_uma_so_vez_mesmo_com_reenvio(decidir, ordens):
+    await _os(ordens)
+
+    recusa = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.RECUSADO)
+    reenvio = await decidir.executar(ID_NOTIFICACAO, NUMERO, DecisaoOrcamento.RECUSADO)
+
+    assert [aviso.status_novo for aviso in recusa.notificacoes] == [StatusOS.CANCELADA]
+    assert reenvio.notificacoes == ()

@@ -1,10 +1,11 @@
 import asyncio
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from application.ports.notificador_de_status import NotificadorDeStatus
 
-# Limita o tempo em que a leitura da OS, feita antes do envio, fica bloqueada (ADR 0008).
+# O `smtplib` aplica o limite a cada operação de rede, e não ao envio inteiro.
 _TEMPO_LIMITE_SEGUNDOS = 10
 
 
@@ -12,7 +13,8 @@ class SmtpNotificadorDeStatus(NotificadorDeStatus):
     """Envia o e-mail pelo `smtplib`, numa thread, para não travar o loop de eventos (ADR 0008).
 
     Sem usuário, conecta sem autenticação, como no Mailpit. Com usuário, exige STARTTLS antes do
-    login, para a senha não trafegar em texto aberto.
+    login, com o certificado do servidor verificado: sem a verificação, que o `smtplib` não faz por
+    padrão, um servidor falso no caminho receberia a senha.
     """
 
     def __init__(
@@ -41,6 +43,6 @@ class SmtpNotificadorDeStatus(NotificadorDeStatus):
     def _enviar(self, mensagem: EmailMessage) -> None:
         with smtplib.SMTP(self._host, self._porta, timeout=_TEMPO_LIMITE_SEGUNDOS) as smtp:
             if self._usuario:
-                smtp.starttls()
+                smtp.starttls(context=ssl.create_default_context())
                 smtp.login(self._usuario, self._senha or "")
             smtp.send_message(mensagem)

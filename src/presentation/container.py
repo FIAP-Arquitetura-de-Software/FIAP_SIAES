@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import BackgroundTasks, FastAPI, Request
@@ -187,18 +188,23 @@ class AvisoAoCliente:
             self._tarefas.add_task(self._notificar, transicao.notificacoes)
         return transicao.resultado
 
-    async def _notificar(self, eventos: list[StatusOSAlteradoEvent]) -> None:
-        # A unidade de trabalho da requisição já foi fechada; cada aviso lê a OS e o cliente
-        # na própria.
+    async def _notificar(self, eventos: tuple[StatusOSAlteradoEvent, ...]) -> None:
+        caso_de_uso = NotificarClienteDaMudancaDeStatus(
+            self._abrir_leitura, self._estado.notificador_de_status, self._estado.url_publica
+        )
         for evento in eventos:
-            async with UnidadeDeTrabalhoSqlAlchemy(self._estado.fabrica_de_sessoes) as unidade:
-                caso_de_uso = NotificarClienteDaMudancaDeStatus(
-                    PostgresOrdemServicoRepository(unidade.sessao),
-                    PostgresClienteRepository(unidade.sessao),
-                    self._estado.notificador_de_status,
-                    self._estado.url_publica,
-                )
-                await caso_de_uso.executar(evento, datetime.now(UTC))
+            await caso_de_uso.executar(evento, datetime.now(UTC))
+
+    @asynccontextmanager
+    async def _abrir_leitura(
+        self,
+    ) -> AsyncIterator[tuple[OrdemServicoRepository, ClienteRepository]]:
+        # A unidade de trabalho da requisição já foi fechada; cada aviso lê na própria.
+        async with UnidadeDeTrabalhoSqlAlchemy(self._estado.fabrica_de_sessoes) as unidade:
+            yield (
+                PostgresOrdemServicoRepository(unidade.sessao),
+                PostgresClienteRepository(unidade.sessao),
+            )
 
 
 def obter_aviso_ao_cliente(request: Request, tarefas: BackgroundTasks) -> AvisoAoCliente:
