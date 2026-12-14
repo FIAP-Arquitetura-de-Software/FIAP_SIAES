@@ -24,7 +24,7 @@ export AWS_DEFAULT_REGION="us-east-1"
 | :--- | :--- | :--- |
 | `bootstrap/` | `aws_s3_bucket` (versionado, AES256, privado) | Configurado com state local; cria o bucket que guarda o state principal. Executado uma vez por conta do lab. |
 | `vpc.tf` | VPC, IGW, 2 subnets públicas, 2 privadas, route tables | Subnets públicas em 2 AZs (`us-east-1a`, `us-east-1b`) para os nós do EKS e `LoadBalancer`; subnets privadas sem rota para a internet e **sem NAT Gateway** para o RDS. |
-| `eks.tf` | Cluster EKS (`1.31`), node group (`t3.medium`, 2–3 nós), addon `metrics-server` | Usa a `LabRole` pré-existente do Learner Lab para o control plane e para os nós. |
+| `eks.tf` | Cluster EKS (`1.36`), node group (`t3.medium`, 2–3 nós), addon `metrics-server` | Usa a `LabRole` pré-existente do Learner Lab para o control plane e para os nós. |
 | `rds.tf` | RDS PostgreSQL `16` (`db.t3.micro`, single-AZ), subnet group privado, security group | `publicly_accessible = false`, armazenamento criptografado, `skip_final_snapshot = true` e acesso na porta `5432` restrito ao security group do cluster EKS. |
 | `ecr.tf` | Repositório ECR `siaes` + lifecycle policy | `scan_on_push = true`, `force_delete = true` (permite `destroy` mesmo com imagens) e retenção das 10 imagens mais recentes. |
 
@@ -41,7 +41,7 @@ export AWS_DEFAULT_REGION="us-east-1"
 | `public_subnet_cidrs` | `["10.0.1.0/24", "10.0.2.0/24"]` | Não | CIDRs das subnets públicas |
 | `private_subnet_cidrs` | `["10.0.11.0/24", "10.0.12.0/24"]` | Não | CIDRs das subnets privadas |
 | `lab_role_name` | `"LabRole"` | Não | Role do Learner Lab para EKS |
-| `eks_version` | `"1.31"` | Não | Versão fixada do Kubernetes |
+| `eks_version` | `"1.36"` | Não | Versão fixada do Kubernetes |
 | `eks_node_instance_type` | `"t3.medium"` | Não | Tipo das instâncias dos nós |
 | `eks_desired_size` | `2` | Não | Nós desejados no node group |
 | `eks_min_size` | `2` | Não | Mínimo de nós no node group |
@@ -108,19 +108,29 @@ kubectl get nodes
 kubectl top nodes
 ```
 
+### 4. Alternativa: executar pela pipeline (GitHub Actions)
+
+O workflow [`terraform.yml`](../.github/workflows/terraform.yml) (PR #258) executa o `apply` e o `destroy` sem Terraform instalado na máquina. Antes de usá-lo:
+
+1. Crie o bucket de state com o passo 1 (o workflow não faz o bootstrap).
+2. No environment `aws` do repositório, mantenha atualizados os secrets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` (mudam a cada sessão do lab) e `POSTGRES_PASSWORD`.
+3. No mesmo environment, defina as variáveis `TF_STATE_BUCKET` (nome do bucket) e `DEPLOY_HABILITADO` (`true`).
+
+Depois, em **Actions → Terraform → Run workflow**, escolha `apply` ou `destroy`. O botão só aparece quando o workflow está na branch `main`.
+
 ---
 
 ## Roteiro de `destroy` (obrigatório ao fim de cada sessão)
 
 Para evitar consumo de créditos do Learner Lab, destrua o ambiente ao encerrar a sessão de trabalho:
 
-1. **Remover recursos do Kubernetes que criam Load Balancers na AWS** (se a aplicação já tiver sido implantada no cluster), evitando que ENIs/Load Balancers órfãos travem a exclusão da VPC:
+1. **Remover recursos do Kubernetes que criam Load Balancers na AWS** (se a aplicação já tiver sido implantada no cluster), evitando que ENIs/Load Balancers órfãos travem a exclusão da VPC. Execute a partir da **raiz do repositório**:
 
 ```bash
 kubectl delete -k k8s/overlays/aws --ignore-not-found
 ```
 
-Aguarde alguns segundos até o Load Balancer ser removido pela AWS.
+A AWS pode levar de 1 a 2 minutos ou mais para remover o Load Balancer. Só siga para o passo 2 quando `kubectl get svc -n siaes` não listar mais nenhum Service. Faça isso também antes de rodar o `destroy` pela pipeline.
 
 2. **Destruir a infraestrutura pelo Terraform:**
 
