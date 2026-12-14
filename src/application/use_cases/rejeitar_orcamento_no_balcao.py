@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from application.dtos.ordem_servico import OSItensDTO
+from application.dtos.ordem_servico import OSItensDTO, ResultadoComNotificacoes
 from application.events.event_dispatcher import EventDispatcher
 from domain.exceptions import EntidadeNaoEncontrada
 from domain.repositories.ordem_servico_repository import OrdemServicoRepository
@@ -17,11 +17,11 @@ class RejeitarOrcamentoNoBalcao:
         self._ordens = ordens
         self._eventos = eventos
 
-    async def executar(self, os_id: UUID, usuario_id: UUID) -> OSItensDTO:
+    async def executar(self, os_id: UUID, usuario_id: UUID) -> ResultadoComNotificacoes[OSItensDTO]:
         os = await self._ordens.buscar_por_id(os_id)
         if os is None:
             raise EntidadeNaoEncontrada("Ordem de serviço", os_id)
         os.rejeitar_orcamento(usuario_id)
         await self._ordens.salvar(os)
         await self._eventos.despachar(os.collect_domain_events())
-        return OSItensDTO.de_entidade(os)
+        return ResultadoComNotificacoes.da_os(os, OSItensDTO.de_entidade(os))

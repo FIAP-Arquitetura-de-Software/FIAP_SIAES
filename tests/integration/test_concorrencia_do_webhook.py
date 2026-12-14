@@ -73,11 +73,12 @@ async def os_aguardando_aprovacao(fabrica_de_sessoes) -> OrdemServico:
 
 
 async def _notificar(sessao):
-    return await DecidirOrcamentoPorNotificacao(
+    transicao = await DecidirOrcamentoPorNotificacao(
         PostgresOrdemServicoRepository(sessao),
         PostgresNotificacaoOrcamentoRepository(sessao),
         EventDispatcher(),
     ).executar("pagamento-9f2c", NUMERO, DecisaoOrcamento.APROVADO)
+    return transicao.resultado
 
 
 async def _notificar_em_transacao_propria(fabrica_de_sessoes):

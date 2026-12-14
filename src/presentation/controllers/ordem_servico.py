@@ -26,6 +26,7 @@ from domain.value_objects.documento import Documento
 from domain.value_objects.perfil_usuario import PerfilUsuario
 from domain.value_objects.placa import Placa
 from domain.value_objects.status_os import StatusOS
+from presentation.container import AvisoAoCliente
 from presentation.presenters.ordem_servico import (
     apresentar_detalhe_os,
     apresentar_listagem_os,
@@ -155,8 +156,9 @@ async def concluir_orcamento_controller(
     id: UUID,
     usuario_id: UUID,
     caso_de_uso: FinalizarOrcamento,
+    aviso: AvisoAoCliente,
 ) -> OSItensResponse:
-    return apresentar_os_itens(await caso_de_uso.executar(id, usuario_id))
+    return apresentar_os_itens(aviso.agendar(await caso_de_uso.executar(id, usuario_id)))
 
 
 async def cancelar_os_controller(
@@ -164,24 +166,27 @@ async def cancelar_os_controller(
     dados: CancelarOSRequest,
     usuario_id: UUID,
     caso_de_uso: CancelarOS,
+    aviso: AvisoAoCliente,
 ) -> OSResponse:
-    return apresentar_os(await caso_de_uso.executar(id, usuario_id, dados.motivo))
+    return apresentar_os(aviso.agendar(await caso_de_uso.executar(id, usuario_id, dados.motivo)))
 
 
 async def iniciar_execucao_controller(
     id: UUID,
     usuario_id: UUID,
     caso_de_uso: IniciarExecucao,
+    aviso: AvisoAoCliente,
 ) -> OSItensResponse:
-    return apresentar_os_itens(await caso_de_uso.executar(id, usuario_id))
+    return apresentar_os_itens(aviso.agendar(await caso_de_uso.executar(id, usuario_id)))
 
 
 async def concluir_manutencao_controller(
     id: UUID,
     usuario_id: UUID,
     caso_de_uso: ConcluirManutencao,
+    aviso: AvisoAoCliente,
 ) -> OSItensResponse:
-    return apresentar_os_itens(await caso_de_uso.executar(id, usuario_id))
+    return apresentar_os_itens(aviso.agendar(await caso_de_uso.executar(id, usuario_id)))
 
 
 async def entregar_veiculo_controller(
@@ -204,5 +209,6 @@ async def rejeitar_orcamento_no_balcao_controller(
     id: UUID,
     usuario_id: UUID,
     caso_de_uso: RejeitarOrcamentoNoBalcao,
+    aviso: AvisoAoCliente,
 ) -> OSItensResponse:
-    return apresentar_os_itens(await caso_de_uso.executar(id, usuario_id))
+    return apresentar_os_itens(aviso.agendar(await caso_de_uso.executar(id, usuario_id)))

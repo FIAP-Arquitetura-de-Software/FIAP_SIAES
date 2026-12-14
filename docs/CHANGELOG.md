@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
+
+**O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
+
+**Motivo:** cumprir as ações do ADR 0008 e a tarefa F2-08 do blueprint da Fase 2.
+
 ## 2026-12-03 — PR da issue #195 (webhook de decisão do orçamento)
 
 **O que mudou:** a seção 8.1 do guia ganhou a decisão "Webhook de decisão do orçamento (RF-28)", e a decisão "Documentação do Swagger" passou a citar o esquema `APIKeyHeader` do webhook. A seção 5.5 ganhou o código `NOTIFICACAO_DIVERGENTE` e o `401` da chave de API, e a seção 5.6, a regra da autenticação do webhook pela chave, que tem no mínimo 32 caracteres porque a rota não tem limite de requisições. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).

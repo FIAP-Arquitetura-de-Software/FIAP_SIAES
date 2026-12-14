@@ -7,7 +7,9 @@ from application.use_cases.aprovar_orcamento import AprovarOrcamento
 from application.use_cases.consultar_os_publica import ConsultarOSPublica
 from application.use_cases.rejeitar_orcamento import RejeitarOrcamento
 from presentation.container import (
+    AvisoAoCliente,
     obter_aprovar_orcamento,
+    obter_aviso_ao_cliente,
     obter_consultar_os_publica,
     obter_rejeitar_orcamento,
 )
@@ -103,7 +105,8 @@ async def rejeitar_orcamento(
     request: Request,
     dados: ConsultaPublicaRequest,
     rejeitar: Annotated[RejeitarOrcamento, Depends(obter_rejeitar_orcamento, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> AcompanhamentoResponse:
     """O cliente rejeita o orçamento: a OS passa a `CANCELADA` e as peças reservadas voltam ao
     estoque (RF-26, RF-18). Identifica-se como na consulta, pelo número e pelo CPF/CNPJ."""
-    return await rejeitar_orcamento_controller(dados, datetime.now(UTC), rejeitar)
+    return await rejeitar_orcamento_controller(dados, datetime.now(UTC), rejeitar, aviso)

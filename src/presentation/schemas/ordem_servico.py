@@ -34,7 +34,10 @@ class AtribuirMecanicoRequest(BaseModel):
 
 
 class CancelarOSRequest(BaseModel):
-    motivo: str = Field(examples=["Cliente desistiu do serviço"])
+    motivo: str = Field(
+        examples=["Cliente desistiu do serviço"],
+        description="O cliente recebe este texto no e-mail de cancelamento (RF-29).",
+    )
 
 
 class AbrirOSRequest(BaseModel):

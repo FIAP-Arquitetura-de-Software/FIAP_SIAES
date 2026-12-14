@@ -1,4 +1,5 @@
 from application.dtos.notificacao_orcamento import NotificacaoOrcamentoDTO
+from application.dtos.ordem_servico import ResultadoComNotificacoes
 from application.events.event_dispatcher import EventDispatcher
 from domain.entities.notificacao_orcamento import NotificacaoOrcamento
 from domain.exceptions import EntidadeNaoEncontrada, ValorInvalido
@@ -28,7 +29,7 @@ class DecidirOrcamentoPorNotificacao:
 
     async def executar(
         self, id_notificacao: str, numero: str, decisao: DecisaoOrcamento
-    ) -> NotificacaoOrcamentoDTO:
+    ) -> ResultadoComNotificacoes[NotificacaoOrcamentoDTO]:
         numero_os = _numero_da_os(numero)
         os = await self._ordens.buscar_por_numero(numero_os)
         if os is None:
@@ -36,7 +37,7 @@ class DecidirOrcamentoPorNotificacao:
         recebida = await self._notificacoes.buscar_por_id_notificacao(id_notificacao)
         if recebida is not None:
             recebida.exigir_mesmo_conteudo(numero_os, decisao)
-            return NotificacaoOrcamentoDTO.de_entidade(recebida)
+            return ResultadoComNotificacoes.da_os(os, NotificacaoOrcamentoDTO.de_entidade(recebida))
         os.decidir_orcamento(decisao)
         notificacao = NotificacaoOrcamento(
             id_notificacao=id_notificacao,
@@ -47,7 +48,7 @@ class DecidirOrcamentoPorNotificacao:
         await self._ordens.salvar(os)
         await self._notificacoes.salvar(notificacao)
         await self._eventos.despachar(os.collect_domain_events())
-        return NotificacaoOrcamentoDTO.de_entidade(notificacao)
+        return ResultadoComNotificacoes.da_os(os, NotificacaoOrcamentoDTO.de_entidade(notificacao))
 
 
 def _numero_da_os(numero: str) -> NumeroOS:
