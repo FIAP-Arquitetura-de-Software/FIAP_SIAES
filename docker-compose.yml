@@ -1,10 +1,9 @@
 services:
-  app:
+  migration:
     build: .
-    ports:
-      - "8000:8000"
+    command: ["alembic", "upgrade", "head"]
     env_file: .env
-    environment:
+    environment: &ambiente_da_aplicacao
       PYTHONUNBUFFERED: "1"
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
@@ -14,6 +13,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment: *ambiente_da_aplicacao
+    depends_on:
+      migration:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -24,6 +33,14 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
+
+  # Recebe os e-mails ao cliente (RF-29) sem enviá-los para fora; interface em localhost:8025.
+  # Publicado só em 127.0.0.1, porque as mensagens trazem dados do cliente.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
   db:
     image: postgres:16

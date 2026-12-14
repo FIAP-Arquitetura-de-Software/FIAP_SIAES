@@ -44,11 +44,26 @@ jobs:
       POSTGRES_PASSWORD: senha-do-banco-de-ci
       JWT_SECRET_KEY: chave-de-teste-do-ci-sem-uso-real-0123456789
       ADMIN_PASSWORD: senha-do-admin-de-ci
+      WEBHOOK_API_KEY: chave-do-webhook-de-ci-com-32-caracteres
+      # Os testes trocam o notificador por um em memória ou por um servidor SMTP local.
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORTA: "1025"
+      EMAIL_REMETENTE: nao-responda@siaes.local
+      URL_PUBLICA: http://localhost:8000
 
     steps:
       # As actions ficam fixadas pelo SHA do commit, para uma tag alterada não mudar o pipeline.
       # Sem Dependabot (guia, seção 8.1), a atualização delas é manual.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Percorre a pasta para um overlay novo, como o aws, entrar sem mudar o workflow. O kubectl
+      # vem instalado no runner.
+      - name: Renderizar os overlays Kubernetes (RNF-19)
+        run: |
+          for overlay in k8s/overlays/*/; do
+            echo "Renderizando $overlay"
+            kubectl kustomize "$overlay" > /dev/null
+          done
 
       # A mesma versão do uv do Dockerfile e do `required-version` do pyproject.toml.
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0

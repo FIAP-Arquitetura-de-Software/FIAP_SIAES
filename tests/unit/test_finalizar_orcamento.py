@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from application.dtos.ordem_servico import OSItensDTO
 from application.events.event_dispatcher import EventDispatcher, EventHandler
 from application.use_cases.finalizar_orcamento import FinalizarOrcamento
 from domain.entities.ordem_servico import OrdemServico
@@ -93,9 +94,13 @@ async def test_congela_os_valores_vigentes_e_aguarda_a_aprovacao(
     await pecas.salvar(peca)
     os = await _os_em_diagnostico(ordens, [servico], [peca])
 
-    await finalizar.executar(os.id, USUARIO_ID)
+    transicao = await finalizar.executar(os.id, USUARIO_ID)
 
     salva = await ordens.buscar_por_id(os.id)
+    assert transicao.resultado == OSItensDTO.de_entidade(salva)
+    assert [aviso.status_novo for aviso in transicao.notificacoes] == [
+        StatusOS.AGUARDANDO_APROVACAO
+    ]
     assert salva.status is StatusOS.AGUARDANDO_APROVACAO
     assert salva.orcamento.total == Valor("110.00")
     assert salva.historico[-1].usuario_id == USUARIO_ID
