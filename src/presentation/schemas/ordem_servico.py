@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -32,7 +34,10 @@ class AtribuirMecanicoRequest(BaseModel):
 
 
 class CancelarOSRequest(BaseModel):
-    motivo: str = Field(examples=["Cliente desistiu do serviço"])
+    motivo: str = Field(
+        examples=["Cliente desistiu do serviço"],
+        description="O cliente recebe este texto no e-mail de cancelamento (RF-29).",
+    )
 
 
 class AbrirOSRequest(BaseModel):
@@ -40,6 +45,8 @@ class AbrirOSRequest(BaseModel):
     placa: str = Field(min_length=1, max_length=12, examples=["ABC1D23"])
     cliente: ClienteNovoRequest | None = None
     veiculo: VeiculoNovoRequest | None = None
+    servicos: list[IncluirServicoRequest] = Field(default_factory=list)
+    pecas: list[IncluirPecaRequest] = Field(default_factory=list)
 
 
 class OSResponse(BaseModel):
@@ -51,6 +58,8 @@ class OSResponse(BaseModel):
     atendente_id: UUID
     mecanico_id: UUID | None
     data_abertura: datetime
+    servicos: list[ItemServicoResponse]
+    pecas: list[ItemPecaResponse]
 
 
 class OSResumoResponse(BaseModel):
@@ -62,6 +71,13 @@ class OSResumoResponse(BaseModel):
     mecanico_nome: str | None
     data_abertura: datetime
     valor_total: Decimal | None
+
+
+class OSListaResponse(BaseModel):
+    itens: list[OSResumoResponse]
+    total: int
+    limit: int
+    offset: int
 
 
 class ClienteResumo(BaseModel):

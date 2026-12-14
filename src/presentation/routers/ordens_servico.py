@@ -23,8 +23,10 @@ from application.use_cases.remover_servico_da_os import RemoverServicoDaOS
 from domain.value_objects.perfil_usuario import PerfilUsuario
 from domain.value_objects.status_os import StatusOS
 from presentation.container import (
+    AvisoAoCliente,
     obter_aprovar_orcamento_no_balcao,
     obter_atribuir_mecanico,
+    obter_aviso_ao_cliente,
     obter_cancelar_os,
     obter_concluir_manutencao,
     obter_criar_os,
@@ -67,8 +69,8 @@ from presentation.schemas.ordem_servico import (
     IncluirServicoRequest,
     OSDetalheResponse,
     OSItensResponse,
+    OSListaResponse,
     OSResponse,
-    OSResumoResponse,
 )
 
 router = APIRouter(
@@ -141,7 +143,7 @@ _ITEM_RECUSADO = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "model": ErroResponse,
         "description": (
-            "OS fora de `EM_DIAGNOSTICO`, serviço ou peça excluído, item repetido ou "
+            "OS a partir de `AGUARDANDO_APROVACAO`, serviço ou peça excluído, item repetido ou "
             "dados fora do formato."
         ),
     }
@@ -207,11 +209,27 @@ async def listar_os(
             examples=["2026-10-31T23:59:59-03:00"],
         ),
     ] = None,
-) -> list[OSResumoResponse]:
-    """As OS que atendem a todos os filtros informados, das mais recentes às mais antigas
-    (RF-14). Sem filtros, lista todas."""
+    limit: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=200,
+            description="Quantidade máxima de OS retornadas por página (1 a 200).",
+        ),
+    ] = 50,
+    offset: Annotated[
+        int,
+        Query(
+            ge=0,
+            description="Deslocamento inicial da paginação (a partir de 0).",
+        ),
+    ] = 0,
+) -> OSListaResponse:
+    """As OS que atendem aos filtros informados, ordenadas por prioridade do status, abertura
+    mais antiga e identificador, com paginação (RF-14, ADR 0005). Sem o filtro `status`,
+    exclui as encerradas (`FINALIZADA`, `ENTREGUE` e `CANCELADA`)."""
     return await listar_os_controller(
-        listar, documento, placa, status, mecanico_id, abertura_de, abertura_ate
+        listar, documento, placa, status, mecanico_id, abertura_de, abertura_ate, limit, offset
     )
 
 
@@ -274,7 +292,8 @@ async def incluir_servico(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     incluir: Annotated[IncluirServicoNaOS, Depends(obter_incluir_servico_na_os, scope="function")],
 ) -> OSItensResponse:
-    """Inclui um serviço ativo do catálogo na OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
+    """Inclui um serviço ativo do catálogo na OS, que precisa estar em `RECEBIDA` ou
+    `EM_DIAGNOSTICO` (RF-17, ADR 0004)."""
     return await incluir_servico_controller(id, dados, incluir)
 
 
@@ -289,7 +308,8 @@ async def remover_servico(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     remover: Annotated[RemoverServicoDaOS, Depends(obter_remover_servico_da_os, scope="function")],
 ) -> None:
-    """Tira o serviço da OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
+    """Tira o serviço da OS, que precisa estar em `RECEBIDA` ou `EM_DIAGNOSTICO`
+    (RF-17, ADR 0004)."""
     await remover_servico_controller(id, servico_id, remover)
 
 
@@ -304,8 +324,9 @@ async def incluir_peca(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     incluir: Annotated[IncluirPecaNaOS, Depends(obter_incluir_peca_na_os, scope="function")],
 ) -> OSItensResponse:
-    """Inclui uma peça ativa do catálogo na OS, com a quantidade, que precisa estar em
-    `EM_DIAGNOSTICO`. A reserva no estoque só acontece na conclusão do orçamento (RF-17, RF-18)."""
+    """Inclui uma peça ativa do catálogo na OS, com a quantidade, que precisa estar em `RECEBIDA`
+    ou `EM_DIAGNOSTICO`. A reserva no estoque só acontece na conclusão do orçamento
+    (RF-17, RF-18, ADR 0004)."""
     return await incluir_peca_controller(id, dados, incluir)
 
 
@@ -320,7 +341,7 @@ async def remover_peca(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     remover: Annotated[RemoverPecaDaOS, Depends(obter_remover_peca_da_os, scope="function")],
 ) -> None:
-    """Tira a peça da OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
+    """Tira a peça da OS, que precisa estar em `RECEBIDA` ou `EM_DIAGNOSTICO` (RF-17, ADR 0004)."""
     await remover_peca_controller(id, peca_id, remover)
 
 
@@ -332,10 +353,11 @@ async def concluir_orcamento(
     id: UUID,
     usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     finalizar: Annotated[FinalizarOrcamento, Depends(obter_finalizar_orcamento, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSItensResponse:
     """Congela os valores vigentes do catálogo e envia o orçamento ao cliente: a OS passa de
     `EM_DIAGNOSTICO` para `AGUARDANDO_APROVACAO` (RF-17)."""
-    return await concluir_orcamento_controller(id, usuario.usuario_id, finalizar)
+    return await concluir_orcamento_controller(id, usuario.usuario_id, finalizar, aviso)
 
 
 @router.post(
@@ -357,9 +379,10 @@ async def cancelar_os(
     dados: CancelarOSRequest,
     gerente: Annotated[UsuarioAutenticado, Depends(_CANCELAMENTO)],
     cancelar: Annotated[CancelarOS, Depends(obter_cancelar_os, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSResponse:
     """Cancela a OS com o motivo e devolve as peças reservadas ao estoque (RF-23, RF-18)."""
-    return await cancelar_os_controller(id, dados, gerente.usuario_id, cancelar)
+    return await cancelar_os_controller(id, dados, gerente.usuario_id, cancelar, aviso)
 
 
 @router.post(
@@ -380,10 +403,11 @@ async def iniciar_execucao(
     id: UUID,
     usuario: Annotated[UsuarioAutenticado, Depends(_EXECUCAO)],
     iniciar: Annotated[IniciarExecucao, Depends(obter_iniciar_execucao, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSItensResponse:
     """A OS passa de `AGUARDANDO_EXECUCAO` para `EM_EXECUCAO`, o início é gravado e as peças
     reservadas recebem a baixa definitiva no estoque (RF-20)."""
-    return await iniciar_execucao_controller(id, usuario.usuario_id, iniciar)
+    return await iniciar_execucao_controller(id, usuario.usuario_id, iniciar, aviso)
 
 
 @router.post(
@@ -404,10 +428,11 @@ async def concluir_manutencao(
     id: UUID,
     usuario: Annotated[UsuarioAutenticado, Depends(_CONCLUSAO)],
     concluir: Annotated[ConcluirManutencao, Depends(obter_concluir_manutencao, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSItensResponse:
     """A OS passa de `EM_EXECUCAO` para `FINALIZADA`, o momento da conclusão é gravado e os itens
     deixam de aceitar alterações (RF-21)."""
-    return await concluir_manutencao_controller(id, usuario.usuario_id, concluir)
+    return await concluir_manutencao_controller(id, usuario.usuario_id, concluir, aviso)
 
 
 @router.post(
@@ -459,7 +484,8 @@ async def rejeitar_orcamento_no_balcao(
     rejeitar: Annotated[
         RejeitarOrcamentoNoBalcao, Depends(obter_rejeitar_orcamento_no_balcao, scope="function")
     ],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSItensResponse:
     """Registra a rejeição que o cliente deu no balcão: a OS é cancelada e as peças reservadas
     voltam ao estoque (RF-26, RF-18)."""
-    return await rejeitar_orcamento_no_balcao_controller(id, usuario.usuario_id, rejeitar)
+    return await rejeitar_orcamento_no_balcao_controller(id, usuario.usuario_id, rejeitar, aviso)

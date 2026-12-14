@@ -28,6 +28,7 @@ from domain.exceptions import (
     TransicaoDeStatusInvalida,
     ValorInvalido,
 )
+from domain.value_objects.decisao_orcamento import DecisaoOrcamento
 from domain.value_objects.numero_os import NumeroOS
 from domain.value_objects.orcamento import Orcamento
 from domain.value_objects.origem_transicao import OrigemTransicao
@@ -37,7 +38,8 @@ from domain.value_objects.quantidade_peca import QuantidadePeca
 from domain.value_objects.status_os import StatusOS
 from domain.value_objects.valor import Valor
 
-STATUS_SEM_EDICAO_DE_ITENS = [s for s in StatusOS if s is not StatusOS.EM_DIAGNOSTICO]
+STATUS_COM_EDICAO_DE_ITENS = (StatusOS.RECEBIDA, StatusOS.EM_DIAGNOSTICO)
+STATUS_SEM_EDICAO_DE_ITENS = [s for s in StatusOS if s not in STATUS_COM_EDICAO_DE_ITENS]
 USUARIO_ID = uuid4()
 
 
@@ -218,8 +220,22 @@ def test_remover_item_que_nao_esta_na_os_levanta_entidade_nao_encontrada():
         os.remover_peca(uuid4())
 
 
+@pytest.mark.parametrize("status", STATUS_COM_EDICAO_DE_ITENS)
+def test_itens_podem_ser_incluidos_e_removidos_em_recebida_e_em_diagnostico(status):
+    os = criar_os(status=status)
+    servico, peca = criar_servico(), criar_peca()
+
+    os.incluir_servico(servico)
+    os.incluir_peca(peca, quantidade=2)
+    assert len(os.servicos) == 1 and len(os.pecas) == 1
+
+    os.remover_servico(servico.id)
+    os.remover_peca(peca.id)
+    assert os.servicos == [] and os.pecas == []
+
+
 @pytest.mark.parametrize("status", STATUS_SEM_EDICAO_DE_ITENS)
-def test_itens_so_podem_ser_alterados_durante_o_diagnostico(status):
+def test_itens_so_podem_ser_alterados_em_recebida_ou_em_diagnostico(status):
     os = criar_os()
     servico, peca = criar_servico(), criar_peca()
     os.incluir_servico(servico)
@@ -691,6 +707,43 @@ def test_rejeitar_orcamento_descarta_as_pendencias_e_mantem_as_reservadas():
 
     assert os.status is StatusOS.CANCELADA
     assert (os.pecas[0].quantidade_reservada, os.pecas[0].quantidade_pendente) == (1, 0)
+
+
+def test_decidir_orcamento_aprovado_aprova_com_origem_cliente_e_sem_usuario():
+    os = os_aguardando_aprovacao_com_peca_pendente()
+
+    os.decidir_orcamento(DecisaoOrcamento.APROVADO)
+
+    registro = os.historico[-1]
+    assert (registro.status_novo, registro.origem, registro.usuario_id) == (
+        StatusOS.AGUARDANDO_PECA,
+        OrigemTransicao.CLIENTE,
+        None,
+    )
+
+
+def test_decidir_orcamento_recusado_cancela_com_origem_cliente_e_estorno():
+    os = os_aguardando_aprovacao_com_peca_pendente()
+
+    os.decidir_orcamento(DecisaoOrcamento.RECUSADO)
+
+    registro = os.historico[-1]
+    assert (registro.status_novo, registro.origem, registro.usuario_id) == (
+        StatusOS.CANCELADA,
+        OrigemTransicao.CLIENTE,
+        None,
+    )
+    assert [type(evento) for evento in os.collect_domain_events()][-1] is OSCanceladaEvent
+
+
+@pytest.mark.parametrize("decisao", list(DecisaoOrcamento))
+def test_decidir_orcamento_so_a_partir_de_aguardando_aprovacao(decisao):
+    os = criar_os(status=StatusOS.EM_DIAGNOSTICO)
+
+    with pytest.raises(TransicaoDeStatusInvalida):
+        os.decidir_orcamento(decisao)
+
+    assert os.status is StatusOS.EM_DIAGNOSTICO
 
 
 def test_cancelar_descarta_as_pendencias_e_mantem_as_reservadas():

@@ -1,5 +1,8 @@
 from application.dtos.ordem_servico import (
     DetalheDaOrdemServico,
+    ItemPecaDTO,
+    ItemServicoDTO,
+    ListagemDeOrdensServico,
     OrdemServicoDTO,
     OSItensDTO,
     ResumoDaOrdemServico,
@@ -11,11 +14,33 @@ from presentation.schemas.ordem_servico import (
     OrcamentoResponse,
     OSDetalheResponse,
     OSItensResponse,
+    OSListaResponse,
     OSResponse,
     OSResumoResponse,
     RegistroHistoricoResponse,
     VeiculoResumo,
 )
+
+
+def _apresentar_item_servico(item: ItemServicoDTO) -> ItemServicoResponse:
+    return ItemServicoResponse(
+        servico_id=item.servico_id,
+        nome=item.nome,
+        preco_congelado=item.preco_congelado,
+        tempo_estimado_minutos=item.tempo_estimado_minutos,
+    )
+
+
+def _apresentar_item_peca(item: ItemPecaDTO) -> ItemPecaResponse:
+    return ItemPecaResponse(
+        peca_id=item.peca_id,
+        nome=item.nome,
+        quantidade=item.quantidade,
+        preco_unitario_congelado=item.preco_unitario_congelado,
+        prazo_reposicao_dias=item.prazo_reposicao_dias,
+        quantidade_reservada=item.quantidade_reservada,
+        quantidade_pendente=item.quantidade_pendente,
+    )
 
 
 def apresentar_os(os: OrdemServicoDTO) -> OSResponse:
@@ -28,6 +53,8 @@ def apresentar_os(os: OrdemServicoDTO) -> OSResponse:
         atendente_id=os.atendente_id,
         mecanico_id=os.mecanico_id,
         data_abertura=os.data_abertura,
+        servicos=[_apresentar_item_servico(item) for item in os.servicos],
+        pecas=[_apresentar_item_peca(item) for item in os.pecas],
     )
 
 
@@ -44,8 +71,13 @@ def apresentar_resumo_os(resumo: ResumoDaOrdemServico) -> OSResumoResponse:
     )
 
 
-def apresentar_resumos_os(resumos: list[ResumoDaOrdemServico]) -> list[OSResumoResponse]:
-    return [apresentar_resumo_os(resumo) for resumo in resumos]
+def apresentar_listagem_os(listagem: ListagemDeOrdensServico) -> OSListaResponse:
+    return OSListaResponse(
+        itens=[apresentar_resumo_os(resumo) for resumo in listagem.itens],
+        total=listagem.total,
+        limit=listagem.limit,
+        offset=listagem.offset,
+    )
 
 
 def apresentar_detalhe_os(detalhe: DetalheDaOrdemServico) -> OSDetalheResponse:
@@ -65,27 +97,8 @@ def apresentar_detalhe_os(detalhe: DetalheDaOrdemServico) -> OSDetalheResponse:
         ),
         atendente_id=detalhe.atendente_id,
         mecanico_id=detalhe.mecanico_id,
-        servicos=[
-            ItemServicoResponse(
-                servico_id=item.servico_id,
-                nome=item.nome,
-                preco_congelado=item.preco_congelado,
-                tempo_estimado_minutos=item.tempo_estimado_minutos,
-            )
-            for item in detalhe.servicos
-        ],
-        pecas=[
-            ItemPecaResponse(
-                peca_id=item.peca_id,
-                nome=item.nome,
-                quantidade=item.quantidade,
-                preco_unitario_congelado=item.preco_unitario_congelado,
-                prazo_reposicao_dias=item.prazo_reposicao_dias,
-                quantidade_reservada=item.quantidade_reservada,
-                quantidade_pendente=item.quantidade_pendente,
-            )
-            for item in detalhe.pecas
-        ],
+        servicos=[_apresentar_item_servico(item) for item in detalhe.servicos],
+        pecas=[_apresentar_item_peca(item) for item in detalhe.pecas],
         orcamento=(
             OrcamentoResponse(
                 subtotal_servicos=detalhe.orcamento.subtotal_servicos,

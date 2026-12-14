@@ -5,6 +5,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 TextoObrigatorio = Annotated[str, Field(min_length=1)]
 SegredoObrigatorio = Annotated[SecretStr, Field(min_length=1)]
+# A rota do webhook não tem limite de requisições: a chave é a única barreira contra tentativas
+# repetidas (ADR 0007).
+ChaveDoWebhook = Annotated[SecretStr, Field(min_length=32)]
 
 
 class ConfiguracaoInvalida(Exception):
@@ -41,6 +44,16 @@ class Configuracao(BaseSettings):
     demo_mecanico_password: SecretStr | None = None
 
     rate_limit_publico: TextoObrigatorio = "10/minute"
+
+    webhook_api_key: ChaveDoWebhook
+
+    # E-mail de mudança de status (RF-29). Sem usuário, o envio não autentica, como no Mailpit.
+    smtp_host: TextoObrigatorio
+    smtp_porta: int = Field(gt=0)
+    smtp_usuario: str | None = None
+    smtp_senha: SecretStr | None = None
+    email_remetente: TextoObrigatorio
+    url_publica: TextoObrigatorio
 
     @model_validator(mode="after")
     def _exigir_senhas_de_demonstracao(self) -> Self:
