@@ -66,6 +66,8 @@ k8s/
 ├── base/
 └── overlays/
     └── local/
+infra/
+└── bootstrap/
 ```
 
 ---
@@ -105,6 +107,7 @@ A pasta `src/api/` foi removida, pois a RNF-01 nomeia a camada de entrada como `
 | `docs/fase1/` e `docs/fase2/` | Planejamento de cada fase do Tech Challenge: o roadmap da Fase 1, e o planejamento e o blueprint da Fase 2 |
 | `.github/workflows/` | Guia de desenvolvimento, seção 8.1 — CI no GitHub Actions (issue #29) |
 | `k8s/` e `k8s/base/` | RNF-17 e ADR 0012 — manifestos Kubernetes com Kustomize; a base comum entrou na issue #201, o overlay `local` (Kubernetes do Docker Desktop) na issue #202, e o overlay `aws` entra na issue #211 |
+| `infra/` e `infra/bootstrap/` | RNF-18 e [ADR 0010](adr/0010-terraform-state-e-execucao.md) — Terraform; o `bootstrap/` (issue #204) cria o bucket do state, com state local, e a configuração principal de `infra/` entra a partir da issue #205 |
 
 A porta do repositório no domínio é o que permite à camada `application` depender de uma abstração, e não da implementação em PostgreSQL, conforme exige a RNF-02.
 

@@ -41,4 +41,5 @@ Fase 1 - Tech Challenge.pdf
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
 .terraform/

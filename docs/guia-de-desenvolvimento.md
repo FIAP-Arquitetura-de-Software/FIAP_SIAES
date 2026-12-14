@@ -143,6 +143,8 @@ Toda dependência externa segue o mesmo padrão:
 | Workflow de CI | `.github/workflows/` (raiz do projeto) | nome do pipeline | `ci.yml` |
 | Manifesto Kubernetes comum aos ambientes | `k8s/base/` (raiz do projeto) | tipo do recurso e componente | `deployment-api.yaml`, `job-migration.yaml` (RNF-17, ADR 0012) |
 | Overlay Kubernetes de um ambiente | `k8s/overlays/<ambiente>/` (raiz do projeto) | `kustomization.yaml` e um arquivo por recurso próprio do ambiente | `local/postgres.yaml` (ADR 0012) |
+| Infraestrutura na nuvem (Terraform) | `infra/` (raiz do projeto) | um arquivo por assunto | `vpc.tf`, `eks.tf` (RNF-18, ADR 0010) |
+| Bootstrap do state do Terraform | `infra/bootstrap/` (raiz do projeto), com state local | `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf` | bucket S3 do state (RNF-18, ADR 0010) |
 | Registro de decisão de arquitetura (ADR) | `docs/adr/` | `NNNN-titulo-em-kebab-case.md` | `0002-clean-architecture-leve.md` |
 | Planejamento e acompanhamento de uma fase do Tech Challenge | `docs/fase<N>/` | assunto do documento | `fase1/roadmap.md`, `fase2/BLUEPRINT-FASE-2.md` |
 

@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-14 — PR da issue #204 (bootstrap do state do Terraform)
+
+**O que mudou:** nova pasta `infra/`, com `infra/bootstrap/`, que cria o bucket S3 do state com state local. A tabela da seção 3 do guia ganhou as linhas de `infra/` e de `infra/bootstrap/`, e `docs/estrutura-de-pastas.md` registra as pastas. Detalhes em [ADR 0010](adr/0010-terraform-state-e-execucao.md).
+
+**Motivo:** cumprir a tarefa F4-01 do blueprint da Fase 2 (RNF-18). O state precisa de um bucket criado antes da configuração principal, que usa o backend S3.
+
 ## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
 
 **O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
