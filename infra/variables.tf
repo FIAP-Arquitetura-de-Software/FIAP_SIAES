@@ -43,7 +43,7 @@ variable "lab_role_name" {
 variable "eks_version" {
   type        = string
   description = "Versão fixada do Kubernetes no cluster EKS."
-  default     = "1.31"
+  default     = "1.36"
 }
 
 variable "eks_node_instance_type" {
