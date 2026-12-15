@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-15 — PR #258 (workflow do Terraform)
+
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Terraform (GitHub Actions)", documentando o workflow `.github/workflows/terraform.yml`: validação e `plan` em PR, `apply` e `destroy` manuais só na `main`, trava `DEPLOY_HABILITADO` no environment `aws` e remoção do Service `api` antes do `destroy`. Detalhes em [ADR 0010](adr/0010-terraform-state-e-execucao.md).
+
+**Motivo:** cumprir o ADR 0010 e a issue #210. `apply` e `destroy` ficam restritos à `main` porque o state é compartilhado, e o `destroy` apaga o Service antes porque o LoadBalancer criado pelo Kubernetes não está no state e travaria a exclusão da VPC (ADR 0009).
+
 ## 2026-11-29 — PR #228 (estrutura de DTOs, controllers e presenters)
 
 **O que mudou:** criadas as pastas `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/`, com atualização das seções 2, 3, 4.1 e 5.4 de `docs/guia-de-desenvolvimento.md`, de `docs/estrutura-de-pastas.md` e das seções 4 e 6 de `docs/ddd/c4-model.md`. Os DTOs `CriteriosDaListagem`, `ResumoDaOrdemServico` e `DetalheDaOrdemServico` foram movidos para `src/application/dtos/ordem_servico.py`. Detalhes em [ADR 0002](adr/0002-clean-architecture-leve.md).

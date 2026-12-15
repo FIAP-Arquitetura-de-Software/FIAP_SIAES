@@ -84,17 +84,38 @@ jobs:
           terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -input=false
           terraform plan -input=false
 
+      - name: Registrar que o plano foi ignorado
+        if: vars.DEPLOY_HABILITADO != 'true'
+        run: |
+          {
+            echo "### Plano ignorado"
+            echo ""
+            echo "A variável \`DEPLOY_HABILITADO\` no environment \`aws\` está diferente de \`true\`; o \`terraform plan\` não foi executado."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   executar:
     name: Executar (${{ inputs.acao }})
-    if: github.event_name == 'workflow_dispatch'
+    # Só a main aplica ou destrói: o state é compartilhado e uma branch de PR desfaria o que a main criou.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: aws
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_DEFAULT_REGION: us-east-1
 
     steps:
       - name: Verificar se o deploy AWS está habilitado
         if: vars.DEPLOY_HABILITADO != 'true'
         run: |
+          {
+            echo "### Execução bloqueada"
+            echo ""
+            echo "A variável \`DEPLOY_HABILITADO\` no environment \`aws\` está diferente de \`true\`."
+          } >> "$GITHUB_STEP_SUMMARY"
           echo "DEPLOY_HABILITADO não está definido como 'true' no environment aws."
           exit 1
 
@@ -108,9 +129,6 @@ jobs:
       - name: Inicializar Terraform com backend S3
         working-directory: infra
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
         run: terraform init -backend-config="bucket=${TF_STATE_BUCKET}" -input=false
 
@@ -118,18 +136,35 @@ jobs:
         if: inputs.acao == 'apply'
         working-directory: infra
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           TF_VAR_rds_password: ${{ secrets.POSTGRES_PASSWORD }}
         run: terraform apply -auto-approve -input=false
+
+      # O LoadBalancer do Service `api` é criado pelo cluster, não está no state e deixaria
+      # ENIs órfãos travando a exclusão da VPC (ADR 0009). Só é pulado se o cluster não existe,
+      # para o destroy poder ser repetido após uma falha parcial; qualquer outro erro interrompe.
+      - name: Remover o LoadBalancer criado pelo Kubernetes
+        if: inputs.acao == 'destroy'
+        working-directory: infra
+        run: |
+          CLUSTER="$(terraform output -raw eks_cluster_name 2>/dev/null || true)"
+          if [ -z "${CLUSTER}" ]; then
+            echo "Não há cluster no state; nada a remover do Kubernetes."
+            exit 0
+          fi
+          if ! SAIDA="$(aws eks describe-cluster --name "${CLUSTER}" --query cluster.status --output text 2>&1)"; then
+            if echo "${SAIDA}" | grep -q "ResourceNotFoundException"; then
+              echo "O cluster ${CLUSTER} não existe mais; nada a remover do Kubernetes."
+              exit 0
+            fi
+            echo "${SAIDA}"
+            exit 1
+          fi
+          aws eks update-kubeconfig --name "${CLUSTER}"
+          kubectl delete service api --namespace siaes --ignore-not-found --wait=true --timeout=5m
 
       - name: Destruir infraestrutura (terraform destroy)
         if: inputs.acao == 'destroy'
         working-directory: infra
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           TF_VAR_rds_password: ${{ secrets.POSTGRES_PASSWORD }}
         run: terraform destroy -auto-approve -input=false
