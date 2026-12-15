@@ -21,7 +21,9 @@ patches:
       - op: replace
         path: /spec/type
         value: LoadBalancer
-  # O host do RDS é preenchido pelo pipeline de CD a partir do output `rds_address` do Terraform.
+  # O host do RDS e a URL pública são preenchidos pelo pipeline de CD: o primeiro vem do output
+  # `rds_address` do Terraform; o segundo, da variável `URL_PUBLICA` do environment `aws`, que guarda
+  # o endereço do LoadBalancer e só existe depois do primeiro deploy (link do e-mail, ADR 0008).
   - target:
       kind: ConfigMap
       name: siaes-config
@@ -29,3 +31,6 @@ patches:
       - op: replace
         path: /data/POSTGRES_HOST
         value: REPLACE_RDS_HOST
+      - op: replace
+        path: /data/URL_PUBLICA
+        value: REPLACE_URL_PUBLICA
