@@ -40,8 +40,12 @@ let paginaAtual = 1;
 export async function mostrarQuadro(alvo, sessao) {
   const areaDoAviso = el("div");
   const areaDoQuadro = el("div", {}, el("p", { classe: "suave" }, "Carregando..."));
-  const irParaPagina = (pagina) =>
-    executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, irParaPagina));
+  const irParaPagina = async (pagina) => {
+    const resultado = await executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, irParaPagina));
+    // Os botões de página ficam no fim do quadro, longe do aviso de erro e do primeiro cartão.
+    areaDoAviso.scrollIntoView({ block: "nearest" });
+    return resultado;
+  };
   const seletorDeStatus = campoDeSelecao("Status", "status", OPCOES_DE_STATUS);
   seletorDeStatus.querySelector("select").value = filtrosDoQuadro.status;
   const filtros = el(
