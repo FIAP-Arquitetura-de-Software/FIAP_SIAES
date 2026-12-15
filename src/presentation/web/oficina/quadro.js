@@ -1,29 +1,49 @@
-// Quadro de OS: uma coluna por status, da abertura à finalização (RF-14).
+// Quadro de OS: uma coluna por status, em ordem de prioridade, com uma página da listagem por vez
+// (RF-14, ADR 0005, ADR 0013).
 
 import { chamarApi, consultaComFiltros } from "/comum/api.js";
-import { NOMES_DOS_STATUS, campo, el, executarComAviso, lerFormulario, moeda, trocarConteudo } from "/comum/dom.js";
+import {
+  NOMES_DOS_STATUS,
+  campo,
+  campoDeSelecao,
+  el,
+  executarComAviso,
+  lerFormulario,
+  moeda,
+  trocarConteudo,
+} from "/comum/dom.js";
 
+// Repete a ordem de PrioridadeStatusOS, do domínio: a API não a informa, e as colunas sem OS também
+// aparecem.
 const STATUS_EM_ANDAMENTO = [
-  "RECEBIDA",
-  "EM_DIAGNOSTICO",
-  "AGUARDANDO_APROVACAO",
-  "AGUARDANDO_PECA",
-  "AGUARDANDO_EXECUCAO",
   "EM_EXECUCAO",
-  "FINALIZADA",
+  "AGUARDANDO_EXECUCAO",
+  "AGUARDANDO_PECA",
+  "AGUARDANDO_APROVACAO",
+  "EM_DIAGNOSTICO",
+  "RECEBIDA",
 ];
-const STATUS_ENCERRADOS = ["ENTREGUE", "CANCELADA"];
+const STATUS_ENCERRADOS = ["FINALIZADA", "ENTREGUE", "CANCELADA"];
+const OPCOES_DE_STATUS = [
+  ["", "Em andamento"],
+  ...[...STATUS_EM_ANDAMENTO, ...STATUS_ENCERRADOS].map((status) => [status, NOMES_DOS_STATUS[status]]),
+];
+const OS_POR_PAGINA = 50;
 
 // O detalhamento da OS traz só o id do mecânico; a listagem traz o nome. O detalhe usa este
 // mapa quando a OS foi aberta a partir do quadro.
 export const nomeDoMecanicoPorOS = new Map();
 
-const filtrosDoQuadro = { placa: "", documento: "", minhas: false, encerradas: false };
+const filtrosDoQuadro = { placa: "", documento: "", minhas: false, status: "" };
+let paginaAtual = 1;
 
 export async function mostrarQuadro(alvo, sessao) {
   const areaDoAviso = el("div");
   const areaDoQuadro = el("div", {}, el("p", { classe: "suave" }, "Carregando..."));
-  const recarregar = () => executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao));
+  const irParaPagina = (pagina) =>
+    executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, irParaPagina));
+  const seletorDeStatus = campoDeSelecao("Status", "status", OPCOES_DE_STATUS);
+  seletorDeStatus.querySelector("select").value = filtrosDoQuadro.status;
   const filtros = el(
     "form",
     {
@@ -31,17 +51,18 @@ export async function mostrarQuadro(alvo, sessao) {
       onsubmit: (evento) => {
         evento.preventDefault();
         const dados = lerFormulario(filtros);
-        Object.assign(filtrosDoQuadro, {
+        aplicarFiltros({
           placa: dados.placa,
           documento: dados.documento,
           minhas: dados.minhas === "on",
-          encerradas: dados.encerradas === "on",
+          status: dados.status,
         });
-        recarregar();
+        irParaPagina(paginaAtual);
       },
     },
     campo("Placa", { name: "placa", value: filtrosDoQuadro.placa, placeholder: "ABC1D23" }),
     campo("CPF/CNPJ do cliente", { name: "documento", value: filtrosDoQuadro.documento }),
+    seletorDeStatus,
     sessao.perfil === "MECANICO" &&
       el(
         "label",
@@ -49,12 +70,6 @@ export async function mostrarQuadro(alvo, sessao) {
         el("input", { type: "checkbox", name: "minhas", checked: filtrosDoQuadro.minhas }),
         "Só as minhas",
       ),
-    el(
-      "label",
-      { classe: "opcao" },
-      el("input", { type: "checkbox", name: "encerradas", checked: filtrosDoQuadro.encerradas }),
-      "Mostrar entregues e canceladas",
-    ),
     el("button", { type: "submit", classe: "primario" }, "Atualizar"),
   );
 
@@ -70,30 +85,86 @@ export async function mostrarQuadro(alvo, sessao) {
     areaDoAviso,
     areaDoQuadro,
   );
-  const { ok } = await recarregar();
+  const { ok } = await irParaPagina(paginaAtual);
   if (!ok) trocarConteudo(areaDoQuadro);
 }
 
-async function carregar(areaDoQuadro, sessao) {
-  const { itens: ordens } = await chamarApi(
+function aplicarFiltros(novos) {
+  const mudou = Object.entries(novos).some(([nome, valor]) => filtrosDoQuadro[nome] !== valor);
+  if (!mudou) return;
+  Object.assign(filtrosDoQuadro, novos);
+  paginaAtual = 1;
+}
+
+async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
+  const { itens: ordens, total } = await buscarPagina(pagina, sessao);
+  const ultimaPagina = Math.max(1, Math.ceil(total / OS_POR_PAGINA));
+  // A página deixa de existir quando as OS dela mudam de status entre uma consulta e outra.
+  if (pagina > ultimaPagina) return carregar(areaDoQuadro, sessao, ultimaPagina, irParaPagina);
+
+  paginaAtual = pagina;
+  for (const os of ordens) nomeDoMecanicoPorOS.set(os.id, os.mecanico_nome);
+
+  const colunas = filtrosDoQuadro.status ? [filtrosDoQuadro.status] : STATUS_EM_ANDAMENTO;
+  trocarConteudo(
+    areaDoQuadro,
+    el(
+      "div",
+      { classe: colunas.length === 1 ? "quadro quadro-de-um-status" : "quadro" },
+      colunas.map((status) => coluna(status, ordens.filter((os) => os.status === status))),
+    ),
+    ultimaPagina > 1 && navegacao(pagina, ultimaPagina, irParaPagina),
+    el("p", { classe: "suave" }, `${resumoDaPagina(pagina, ordens.length, total)} ${horaDaAtualizacao()}`),
+  );
+}
+
+function buscarPagina(pagina, sessao) {
+  return chamarApi(
     "GET",
     consultaComFiltros("/ordens-servico", {
       placa: filtrosDoQuadro.placa.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""),
       documento: filtrosDoQuadro.documento.trim(),
       mecanico_id: filtrosDoQuadro.minhas && sessao.perfil === "MECANICO" ? sessao.usuarioId : "",
+      status: filtrosDoQuadro.status,
+      limit: OS_POR_PAGINA,
+      offset: (pagina - 1) * OS_POR_PAGINA,
     }),
   );
-  for (const os of ordens) nomeDoMecanicoPorOS.set(os.id, os.mecanico_nome);
+}
 
-  const status = filtrosDoQuadro.encerradas ? [...STATUS_EM_ANDAMENTO, ...STATUS_ENCERRADOS] : STATUS_EM_ANDAMENTO;
-  trocarConteudo(
-    areaDoQuadro,
-    el(
-      "div",
-      { classe: "quadro" },
-      status.map((s) => coluna(s, ordens.filter((os) => os.status === s))),
-    ),
-    el("p", { classe: "suave" }, `${ordens.length} OS encontradas. Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`),
+function resumoDaPagina(pagina, quantidade, total) {
+  if (!total) return "Nenhuma OS encontrada.";
+  const primeira = (pagina - 1) * OS_POR_PAGINA + 1;
+  return `${primeira} a ${primeira + quantidade - 1} de ${total} OS.`;
+}
+
+function horaDaAtualizacao() {
+  return `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
+}
+
+function navegacao(pagina, ultimaPagina, irParaPagina) {
+  const botao = (texto, destino, desabilitado) =>
+    el("button", { type: "button", disabled: desabilitado, onclick: () => navegarPara(destino) }, texto);
+  const primeira = botao("Primeira", 1, pagina === 1);
+  const anterior = botao("Anterior", pagina - 1, pagina === 1);
+  const proxima = botao("Próxima", pagina + 1, pagina === ultimaPagina);
+  const ultima = botao("Última", ultimaPagina, pagina === ultimaPagina);
+
+  async function navegarPara(destino) {
+    const habilitados = [primeira, anterior, proxima, ultima].filter((b) => !b.disabled);
+    for (const b of habilitados) b.disabled = true;
+    const { ok } = await irParaPagina(destino);
+    if (!ok) for (const b of habilitados) b.disabled = false;
+  }
+
+  return el(
+    "nav",
+    { classe: "paginacao", "aria-label": "Páginas do quadro" },
+    primeira,
+    anterior,
+    el("span", {}, `Página ${pagina} de ${ultimaPagina}`),
+    proxima,
+    ultima,
   );
 }
 
