@@ -1,7 +1,7 @@
 // Quadro de OS: uma coluna por status, da abertura à finalização (RF-14).
 
 import { chamarApi, consultaComFiltros } from "/comum/api.js";
-import { NOMES_DOS_STATUS, campo, el, lerFormulario, moeda, trocarConteudo } from "/comum/dom.js";
+import { NOMES_DOS_STATUS, campo, el, executarComAviso, lerFormulario, moeda, trocarConteudo } from "/comum/dom.js";
 
 const STATUS_EM_ANDAMENTO = [
   "RECEBIDA",
@@ -21,7 +21,9 @@ export const nomeDoMecanicoPorOS = new Map();
 const filtrosDoQuadro = { placa: "", documento: "", minhas: false, encerradas: false };
 
 export async function mostrarQuadro(alvo, sessao) {
+  const areaDoAviso = el("div");
   const areaDoQuadro = el("div", {}, el("p", { classe: "suave" }, "Carregando..."));
+  const recarregar = () => executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao));
   const filtros = el(
     "form",
     {
@@ -35,7 +37,7 @@ export async function mostrarQuadro(alvo, sessao) {
           minhas: dados.minhas === "on",
           encerradas: dados.encerradas === "on",
         });
-        carregar(areaDoQuadro, sessao);
+        recarregar();
       },
     },
     campo("Placa", { name: "placa", value: filtrosDoQuadro.placa, placeholder: "ABC1D23" }),
@@ -65,9 +67,11 @@ export async function mostrarQuadro(alvo, sessao) {
       sessao.perfil !== "MECANICO" && el("a", { classe: "botao primario", href: "#/nova-os" }, "Nova OS"),
     ),
     filtros,
+    areaDoAviso,
     areaDoQuadro,
   );
-  await carregar(areaDoQuadro, sessao);
+  const { ok } = await recarregar();
+  if (!ok) trocarConteudo(areaDoQuadro);
 }
 
 async function carregar(areaDoQuadro, sessao) {
