@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-16 — PR #261, da issue #240 (autoatribuição do mecânico no caso de uso)
+
+**O que mudou:** a decisão "Atribuição do mecânico (RF-16)" da seção 8.1 do guia registra que o caso de uso `AtribuirMecanico` resolve o `mecanico_id` omitido, com o perfil lido no cadastro do responsável. Antes, o controller resolvia o campo com o perfil do token.
+
+**Motivo:** a autoatribuição é regra de negócio e estava na camada `presentation`. O [ADR 0002](adr/0002-clean-architecture-leve.md) reserva ao controller a conversão da requisição no DTO de entrada, e a seção 5.5 do guia proíbe regra de negócio nele.
+
 ## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
 
 **O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
