@@ -40,13 +40,18 @@ let ultimaConsulta = 0;
 
 export async function mostrarQuadro(alvo, sessao) {
   const areaDoAviso = el("div");
-  const areaDoQuadro = el("div", {}, avisoDeCarga());
+  const areaDoQuadro = el("div", { tabindex: "-1" }, avisoDeCarga());
   const irParaPagina = async (pagina) => {
-    const resultado = await executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, irParaPagina));
+    const resultado = await executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, trocarDePagina));
     // Os botões de página ficam no fim do quadro, longe do aviso de erro e do primeiro cartão.
     areaDoAviso.scrollIntoView({ block: "nearest" });
     if (!resultado.ok && !areaDoQuadro.querySelector(".quadro")) trocarConteudo(areaDoQuadro);
     return resultado;
+  };
+  const trocarDePagina = async (pagina) => {
+    await irParaPagina(pagina);
+    // O botão acionado sai da tela com a página antiga, e o foco do teclado iria para o início do documento.
+    if (document.activeElement === document.body) areaDoQuadro.focus({ preventScroll: true });
   };
   const seletorDeStatus = campoDeSelecao("Status", "status", OPCOES_DE_STATUS);
   seletorDeStatus.querySelector("select").value = filtrosDoQuadro.status;
@@ -109,7 +114,7 @@ function aplicarFiltros(novos) {
   return mudou;
 }
 
-async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
+async function carregar(areaDoQuadro, sessao, pagina, trocarDePagina) {
   const consulta = ++ultimaConsulta;
   let resposta;
   try {
@@ -124,7 +129,7 @@ async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
   const { itens: ordens, total } = resposta;
   const ultimaPagina = Math.max(1, Math.ceil(total / OS_POR_PAGINA));
   // A página deixa de existir quando as OS dela mudam de status entre uma consulta e outra.
-  if (pagina > ultimaPagina) return carregar(areaDoQuadro, sessao, ultimaPagina, irParaPagina);
+  if (pagina > ultimaPagina) return carregar(areaDoQuadro, sessao, ultimaPagina, trocarDePagina);
 
   paginaAtual = pagina;
   for (const os of ordens) nomeDoMecanicoPorOS.set(os.id, os.mecanico_nome);
@@ -138,7 +143,7 @@ async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
       { classe: colunas.length === 1 ? "quadro quadro-de-um-status" : "quadro" },
       colunas.map((status) => coluna(status, ordens.filter((os) => os.status === status), textoSemOS)),
     ),
-    ultimaPagina > 1 && navegacao(pagina, ultimaPagina, irParaPagina),
+    ultimaPagina > 1 && navegacao(pagina, ultimaPagina, trocarDePagina),
     el("p", { classe: "suave" }, `${resumoDaPagina(pagina, ordens.length, total)} ${horaDaAtualizacao()}`),
   );
 }
@@ -167,7 +172,7 @@ function horaDaAtualizacao() {
   return `Atualizado às ${new Date().toLocaleTimeString("pt-BR")}.`;
 }
 
-function navegacao(pagina, ultimaPagina, irParaPagina) {
+function navegacao(pagina, ultimaPagina, trocarDePagina) {
   const botao = (texto, destino, desabilitado) =>
     el("button", { type: "button", disabled: desabilitado, onclick: () => navegarPara(destino) }, texto);
   const primeira = botao("Primeira", 1, pagina === 1);
@@ -178,7 +183,7 @@ function navegacao(pagina, ultimaPagina, irParaPagina) {
   async function navegarPara(destino) {
     const habilitados = [primeira, anterior, proxima, ultima].filter((b) => !b.disabled);
     for (const b of habilitados) b.disabled = true;
-    await irParaPagina(destino);
+    await trocarDePagina(destino);
     for (const b of habilitados) b.disabled = false;
   }
 
