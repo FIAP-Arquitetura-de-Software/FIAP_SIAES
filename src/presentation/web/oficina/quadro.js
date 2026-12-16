@@ -34,7 +34,8 @@ const OS_POR_PAGINA = 50;
 // mapa quando a OS foi aberta a partir do quadro.
 export const nomeDoMecanicoPorOS = new Map();
 
-const filtrosDoQuadro = { placa: "", documento: "", minhas: false, status: "" };
+const SEM_FILTROS = { placa: "", documento: "", minhas: false, status: "" };
+const filtrosDoQuadro = { ...SEM_FILTROS };
 let paginaAtual = 1;
 let ultimaConsulta = 0;
 
@@ -99,6 +100,13 @@ export async function mostrarQuadro(alvo, sessao) {
     areaDoQuadro,
   );
   await irParaPagina(paginaAtual);
+}
+
+export function limparFiltrosDoQuadro() {
+  Object.assign(filtrosDoQuadro, SEM_FILTROS);
+  paginaAtual = 1;
+  // Descarta a consulta em andamento, que gravaria de novo a página de quem saiu.
+  ultimaConsulta++;
 }
 
 function avisoDeCarga() {

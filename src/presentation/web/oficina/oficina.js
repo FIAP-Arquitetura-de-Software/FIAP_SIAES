@@ -8,7 +8,7 @@ import { mostrarClientes } from "/oficina/clientes.js";
 import { mostrarDetalheDaOS } from "/oficina/detalhe_os.js";
 import { mostrarNovaOS } from "/oficina/nova_os.js";
 import { mostrarPecas } from "/oficina/pecas.js";
-import { mostrarQuadro } from "/oficina/quadro.js";
+import { limparFiltrosDoQuadro, mostrarQuadro } from "/oficina/quadro.js";
 import { mostrarRelatorio } from "/oficina/relatorio.js";
 import { mostrarServicos } from "/oficina/servicos.js";
 import { TODOS, ATENDIMENTO, GERENTE } from "/oficina/perfis.js";
@@ -75,6 +75,8 @@ function sair() {
 }
 
 function mostrarLogin(mensagem) {
+  // Quem entrar em seguida na mesma aba não pode herdar o CPF/CNPJ filtrado pelo usuário anterior.
+  limparFiltrosDoQuadro();
   trocarConteudo(menu);
   trocarConteudo(areaDaSessao);
   const areaDoAviso = el("div", {}, mensagem && aviso(mensagem, "info"));
