@@ -120,6 +120,17 @@ async def test_mecanico_desativado_sem_informar_o_mecanico_nao_assume_a_os(
     assert (await ordens.buscar_por_id(os_recebida.id)).status is StatusOS.RECEBIDA
 
 
+async def test_rebaixado_a_atendente_sem_informar_o_mecanico_nao_assume_a_os(
+    atribuir, ordens, usuarios, os_recebida
+):
+    rebaixado = await _usuario(usuarios, PerfilUsuario.ATENDENTE)
+
+    with pytest.raises(AcessoNegado):
+        await atribuir.executar(os_recebida.id, None, rebaixado.id)
+
+    assert (await ordens.buscar_por_id(os_recebida.id)).status is StatusOS.RECEBIDA
+
+
 async def test_sem_mecanico_informado_e_recusado(atribuir, ordens, usuarios, os_recebida):
     gerente = await _usuario(usuarios, PerfilUsuario.GERENTE)
 
