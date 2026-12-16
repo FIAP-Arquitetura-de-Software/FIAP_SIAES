@@ -36,6 +36,7 @@ export const nomeDoMecanicoPorOS = new Map();
 
 const filtrosDoQuadro = { placa: "", documento: "", minhas: false, status: "" };
 let paginaAtual = 1;
+let ultimaConsulta = 0;
 
 export async function mostrarQuadro(alvo, sessao) {
   const areaDoAviso = el("div");
@@ -101,7 +102,18 @@ function aplicarFiltros(novos) {
 }
 
 async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
-  const { itens: ordens, total } = await buscarPagina(pagina, sessao);
+  const consulta = ++ultimaConsulta;
+  let resposta;
+  try {
+    resposta = await buscarPagina(pagina, sessao);
+  } catch (erro) {
+    if (consulta !== ultimaConsulta) return;
+    throw erro;
+  }
+  // A resposta que chega depois de uma consulta mais nova é de outro filtro ou de outra página.
+  if (consulta !== ultimaConsulta) return;
+
+  const { itens: ordens, total } = resposta;
   const ultimaPagina = Math.max(1, Math.ceil(total / OS_POR_PAGINA));
   // A página deixa de existir quando as OS dela mudam de status entre uma consulta e outra.
   if (pagina > ultimaPagina) return carregar(areaDoQuadro, sessao, ultimaPagina, irParaPagina);
@@ -157,8 +169,8 @@ function navegacao(pagina, ultimaPagina, irParaPagina) {
   async function navegarPara(destino) {
     const habilitados = [primeira, anterior, proxima, ultima].filter((b) => !b.disabled);
     for (const b of habilitados) b.disabled = true;
-    const { ok } = await irParaPagina(destino);
-    if (!ok) for (const b of habilitados) b.disabled = false;
+    await irParaPagina(destino);
+    for (const b of habilitados) b.disabled = false;
   }
 
   return el(
