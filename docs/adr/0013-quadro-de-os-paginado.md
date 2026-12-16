@@ -52,10 +52,10 @@ Botão "Atualizar":
 - O quadro mostra uma coluna por status em andamento, na ordem do ADR 0005, com uma página de 50 OS por vez e os botões Primeira, Anterior, Próxima e Última.
 - O seletor de status traz "Em andamento" (padrão) e os 9 status. Com um status escolhido, o quadro mostra só a coluna dele, com os cartões em grade.
 - O rodapé mostra a faixa exibida e o `total` da API.
-- "Atualizar" mantém a página quando os filtros não mudaram e volta à primeira quando mudaram. Se a página deixou de existir, o quadro mostra a última.
+- "Atualizar" mantém a página quando os filtros não mudaram e volta à primeira quando mudaram. Se a consulta com filtros novos falhar, o quadro anterior sai da tela e fica só o aviso. Se a página deixou de existir, o quadro mostra a última.
 
 ## Consequências
 
 - Positivas: todas as OS ficam alcançáveis pela interface, inclusive as encerradas, com 1 requisição por carga.
-- Negativas: a ordem das colunas em `oficina/quadro.js` repete a de `PrioridadeStatusOS`, e uma mudança no domínio exige mudar a tela. A OS `FINALIZADA` sai do quadro padrão, e para entregar o veículo o Atendente escolhe "Finalizada" no seletor.
-- Ações: manter o [roteiro manual](../evidencias/roteiro-interface-web.md) com os passos do quadro, porque o JavaScript das telas não tem teste automático.
+- Negativas: a ordem das colunas em `oficina/quadro.js` repete a de `PrioridadeStatusOS`, e uma mudança no domínio exige mudar a tela; `tests/unit/test_quadro.py` falha se as duas divergirem. A OS `FINALIZADA` sai do quadro padrão, e para entregar o veículo o Atendente escolhe "Finalizada" no seletor.
+- Ações: manter o [roteiro manual](../evidencias/roteiro-interface-web.md) com os passos do quadro, porque a lógica em JavaScript das telas não tem teste automático.

@@ -20,10 +20,10 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
 | 1 | Entrar como Mecânico e abrir o quadro | Colunas Em execução, Aguardando execução, Aguardando peça, Aguardando aprovação, Em diagnóstico e Recebida, nesta ordem, com 1 OS em cada; rodapé "1 a 6 de 6 OS"; sem botões de página |
 | 2 | Escolher Finalizada, Entregue e Cancelada no seletor, uma por vez, e clicar em "Atualizar" | Só a coluna escolhida, com 1, 2 e 1 OS |
 | 3 | Marcar "Só as minhas" com o status Recebida e depois com Entregue | "Nenhuma OS encontrada" em Recebida; 2 OS em Entregue |
-| 4 | Filtrar pela placa `XX`, ir a "Serviços" e voltar ao quadro | Aviso "Placa inválida" nas duas vezes, com o formulário na tela |
+| 4 | Filtrar pela placa `XX`, ir a "Serviços" e voltar ao quadro | Aviso "Placa inválida" nas duas vezes, com o formulário na tela e sem o quadro anterior |
 | 5 | Filtrar pela placa `abc-1d23` e depois pelo documento `987.654.321-00` | 1 OS em cada consulta |
 | 6 | Gerar mais de 100 OS com o [cenário do Locust](desempenho.md) (`--run-time 180s`), limpar os filtros e atualizar | 50 OS por página; o rodapé traz o total; "Primeira" e "Anterior" desabilitados na página 1; nas páginas seguintes, a coluna vazia informa "Nenhuma OS nesta página." |
-| 7 | Percorrer as páginas com "Próxima" até o fim e usar "Primeira", "Última" e "Anterior" | Nenhuma OS repetida; dentro da coluna, da abertura mais antiga para a mais recente; "Próxima" e "Última" desabilitados na última página; a tela volta ao início do quadro a cada troca |
+| 7 | Percorrer as páginas com "Próxima" até o fim e usar "Primeira", "Última" e "Anterior" | Nenhuma OS repetida; dentro da coluna, da abertura mais antiga para a mais recente; "Próxima" e "Última" desabilitados na última página; a tela volta ao início do quadro a cada troca; com o teclado, o foco continua no quadro |
 | 8 | Na página 2, clicar em "Atualizar", abrir uma OS e voltar ao quadro | O quadro continua na página 2 |
 | 9 | Na página 2, mudar o status e atualizar | O quadro volta à página 1 |
 | 10 | Na última página, cancelar todas as OS dela (como Gerente, em outra aba) e atualizar | O quadro mostra a nova última página |
@@ -50,5 +50,4 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
 
 | Data | Commit | Ambiente | Resultado |
 | :-- | :-- | :-- | :-- |
-| 15/12/2026 | `1c28027` | Docker Compose em banco vazio, com 151 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 13 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
-| 15/12/2026 | `8bebdbb` | Mesmo ambiente, com 150 OS em andamento | Passos 14 a 23 aprovados, com os cliques e o preenchimento feitos por script na página. Os commits seguintes só mudam o quadro |
+| 16/12/2026 | `6b48981` | Docker Compose em banco vazio, com 182 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 23 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
