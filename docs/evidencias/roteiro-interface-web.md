@@ -46,8 +46,21 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
 | 22 | Como Gerente, abrir "Relatório" e "Usuários" | Tempos médios por mês e os 3 usuários |
 | 23 | Com 375 px de largura, abrir o quadro, "Nova OS", "Peças e estoque" e o detalhe de uma OS | Sem rolagem horizontal |
 
+## Troca de usuário na mesma aba (RF-14)
+
+Os passos usam as OS geradas no passo 6. "Quadro sem filtros" significa formulário vazio, status "Em andamento" e página 1.
+
+| # | Passo | Resultado esperado |
+| :-- | :-- | :-- |
+| 24 | Como Atendente, filtrar por placa, documento e status, clicar em "Sair" e entrar como Mecânico | Quadro sem filtros |
+| 25 | Como Mecânico, marcar "Só as minhas" com o status Entregue, alterar a assinatura do token `siaes.token` no `sessionStorage`, clicar em "Atualizar" e entrar de novo | Aviso "A sessão expirou. Entre de novo." e, depois do login, quadro sem filtros |
+| 26 | Ir à página 2, trocar a claim `exp` do token por uma data passada, abrir "Serviços" e entrar como Atendente | O login aparece ao trocar de tela; depois dele, quadro sem filtros |
+| 27 | Com a rede lenta, clicar em "Próxima", clicar em "Sair" antes da resposta, esperar a resposta e entrar como Mecânico | Quadro sem filtros |
+| 28 | Ir à página 2, abrir "Serviços" e voltar ao quadro, sem sair | O quadro continua na página 2 |
+
 ## Execuções
 
 | Data | Commit | Ambiente | Resultado |
 | :-- | :-- | :-- | :-- |
 | 16/12/2026 | `6b48981` | Docker Compose em banco vazio, com 182 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 23 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
+| 16/12/2026 | `ae54914` | Docker Compose em banco vazio, com 101 OS em andamento, no navegador integrado do Claude (Chromium) | Passos 24 a 28 aprovados; os passos 1 a 23 não foram repetidos. Os cliques, o preenchimento e as alterações do token foram feitos por script na página, e a rede lenta do passo 27, por atraso da resposta no script |
