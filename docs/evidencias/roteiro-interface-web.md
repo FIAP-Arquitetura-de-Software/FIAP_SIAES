@@ -22,31 +22,33 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
 | 3 | Marcar "Só as minhas" com o status Recebida e depois com Entregue | "Nenhuma OS encontrada" em Recebida; 2 OS em Entregue |
 | 4 | Filtrar pela placa `XX`, ir a "Serviços" e voltar ao quadro | Aviso "Placa inválida" nas duas vezes, com o formulário na tela |
 | 5 | Filtrar pela placa `abc-1d23` e depois pelo documento `987.654.321-00` | 1 OS em cada consulta |
-| 6 | Gerar mais de 100 OS com o [cenário do Locust](desempenho.md) (`--run-time 180s`), limpar os filtros e atualizar | 50 OS por página; o rodapé traz o total; "Primeira" e "Anterior" desabilitados na página 1 |
+| 6 | Gerar mais de 100 OS com o [cenário do Locust](desempenho.md) (`--run-time 180s`), limpar os filtros e atualizar | 50 OS por página; o rodapé traz o total; "Primeira" e "Anterior" desabilitados na página 1; nas páginas seguintes, a coluna vazia informa "Nenhuma OS nesta página." |
 | 7 | Percorrer as páginas com "Próxima" até o fim e usar "Primeira", "Última" e "Anterior" | Nenhuma OS repetida; dentro da coluna, da abertura mais antiga para a mais recente; "Próxima" e "Última" desabilitados na última página; a tela volta ao início do quadro a cada troca |
 | 8 | Na página 2, clicar em "Atualizar", abrir uma OS e voltar ao quadro | O quadro continua na página 2 |
 | 9 | Na página 2, mudar o status e atualizar | O quadro volta à página 1 |
 | 10 | Na última página, cancelar todas as OS dela (como Gerente, em outra aba) e atualizar | O quadro mostra a nova última página |
 | 11 | Parar a API (`docker compose stop app`), clicar em "Próxima", religar a API e clicar de novo | Aviso "Sem conexão com o servidor." visível e botões habilitados; depois de religar, a página seguinte abre sem aviso |
-| 12 | Repetir os passos 1 e 7 com 375 px de largura | Quadro em lista, sem as colunas vazias e sem rolagem horizontal |
+| 12 | Com a rede lenta nas ferramentas do navegador, clicar em "Próxima" e, antes da resposta, escolher Entregue e atualizar | O quadro termina com as OS entregues, sem voltar para a página pedida antes |
+| 13 | Repetir os passos 1 e 7 com 375 px de largura | Quadro em lista, sem as colunas vazias e sem rolagem horizontal |
 
 ## Fluxo da OS
 
 | # | Passo | Resultado esperado |
 | :-- | :-- | :-- |
-| 13 | Como Atendente, abrir uma OS com cliente e veículo novos, primeiro com o nome `<b>Eva</b>` e depois com um nome válido | O nome com `<` é recusado com a mensagem da API; a OS válida nasce em Recebida |
-| 14 | Como Mecânico, assumir a OS, incluir um serviço e uma peça sem saldo e concluir o orçamento | Em diagnóstico e depois Aguardando aprovação, com a peça pendente |
-| 15 | Abrir o link de acompanhamento da OS, informar o CPF e aprovar | O número já vem preenchido; a OS vai a Aguardando peça |
-| 16 | Como Mecânico, repor 3 unidades da peça (2 atendem a OS mais antiga da demonstração) | A OS vai a Aguardando execução |
-| 17 | Iniciar a execução e concluir a manutenção | Em execução e depois Finalizada; a OS sai do quadro "Em andamento" |
-| 18 | Como Atendente, escolher Finalizada no quadro, abrir a OS e entregar o veículo | A OS aparece no filtro Finalizada e, depois da entrega, no filtro Entregue |
-| 19 | Como Gerente, abrir uma OS para um cliente e um veículo já cadastrados, atribuir o mecânico, incluir uma peça com saldo e concluir o orçamento | O cliente e o veículo são reconhecidos; a peça fica reservada |
-| 20 | Cancelar essa OS com `<` no motivo e, em seguida, registrar a rejeição no balcão | O motivo é recusado com a mensagem da API; a rejeição cancela a OS e devolve a reserva ao saldo |
-| 21 | Como Gerente, abrir "Relatório" e "Usuários" | Tempos médios por mês e os 3 usuários |
-| 22 | Com 375 px de largura, abrir o quadro, "Nova OS", "Peças e estoque" e o detalhe de uma OS | Sem rolagem horizontal |
+| 14 | Como Atendente, abrir uma OS com cliente e veículo novos, primeiro com o nome `<b>Eva</b>` e depois com um nome válido | O nome com `<` é recusado com a mensagem da API; a OS válida nasce em Recebida |
+| 15 | Como Mecânico, assumir a OS, incluir um serviço e uma peça sem saldo e concluir o orçamento | Em diagnóstico e depois Aguardando aprovação, com a peça pendente |
+| 16 | Abrir o link de acompanhamento da OS, informar o CPF e aprovar | O número já vem preenchido; a OS vai a Aguardando peça |
+| 17 | Como Mecânico, repor 3 unidades da peça (2 atendem a OS mais antiga da demonstração) | A OS vai a Aguardando execução |
+| 18 | Iniciar a execução e concluir a manutenção | Em execução e depois Finalizada; a OS sai do quadro "Em andamento" |
+| 19 | Como Atendente, escolher Finalizada no quadro, abrir a OS e entregar o veículo | A OS aparece no filtro Finalizada e, depois da entrega, no filtro Entregue |
+| 20 | Como Gerente, abrir uma OS para um cliente e um veículo já cadastrados, atribuir o mecânico, incluir uma peça com saldo e concluir o orçamento | O cliente e o veículo são reconhecidos; a peça fica reservada |
+| 21 | Cancelar essa OS com `<` no motivo e, em seguida, registrar a rejeição no balcão | O motivo é recusado com a mensagem da API; a rejeição cancela a OS e devolve a reserva ao saldo |
+| 22 | Como Gerente, abrir "Relatório" e "Usuários" | Tempos médios por mês e os 3 usuários |
+| 23 | Com 375 px de largura, abrir o quadro, "Nova OS", "Peças e estoque" e o detalhe de uma OS | Sem rolagem horizontal |
 
 ## Execuções
 
 | Data | Commit | Ambiente | Resultado |
 | :-- | :-- | :-- | :-- |
-| 15/12/2026 | `8bebdbb` | Docker Compose em banco vazio, com 172 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 22 aprovados. Os cliques e o preenchimento foram feitos por script na página, e os cancelamentos do passo 10, por chamadas à API. Os passos 1 e 10 rodaram no `fe4f25c`, antes do ajuste de rolagem do passo 7; os demais, no commit desta linha |
+| 15/12/2026 | `1c28027` | Docker Compose em banco vazio, com 151 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 13 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
+| 15/12/2026 | `8bebdbb` | Mesmo ambiente, com 150 OS em andamento | Passos 14 a 23 aprovados, com os cliques e o preenchimento feitos por script na página. Os commits seguintes só mudam o quadro |
