@@ -20,6 +20,8 @@ src/
 │   │   └── usuario_repository.py
 │   └── exceptions.py
 ├── application/
+│   ├── dtos/
+│   │   └── ordem_servico.py
 │   ├── use_cases/
 │   │   ├── autenticar_usuario.py
 │   │   └── criar_os.py
@@ -30,6 +32,8 @@ src/
 │   └── handlers/
 ├── infrastructure/
 │   ├── database/
+│   ├── notificacoes/
+│   │   └── smtp_notificador_de_status.py
 │   ├── repositories/
 │   │   ├── postgres_ordem_servico_repository.py
 │   │   └── postgres_usuario_repository.py
@@ -38,6 +42,8 @@ src/
 │       └── jwt_token_service.py
 └── presentation/
     ├── main.py
+    ├── controllers/
+    ├── presenters/
     ├── routers/
     │   └── autenticacao.py
     ├── schemas/
@@ -57,7 +63,9 @@ docs/
 ├── fase2/
 └── security/
 k8s/
-└── base/
+├── base/
+└── overlays/
+    └── local/
 ```
 
 ---
@@ -89,12 +97,14 @@ A pasta `src/api/` foi removida, pois a RNF-01 nomeia a camada de entrada como `
 | `src/domain/events/`, `src/application/events/`, `src/application/handlers/` e `src/infrastructure/database/` | Seção 6 do modelo C4, aprovadas pelo grupo na issue #9 |
 | `src/presentation/middlewares/` | Seção 6 do modelo C4, aprovada pelo grupo na issue #9; substitui `src/presentation/auth/` |
 | `src/presentation/web/` | Interface web (POC da branch `feat/interface-web`, ainda sem aprovação do grupo): páginas estáticas da Frente da Loja (`oficina/`) e da Frente do Cliente (`cliente/`), com os módulos comuns em `comum/`. Fica em `presentation` porque é entrada do usuário e só fala com a API |
+| `src/infrastructure/notificacoes/` | [ADR 0008](adr/0008-notificacao-de-status-por-email.md) — adaptador SMTP do e-mail de mudança de status ao cliente (RF-29, issue #197) |
+| `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/` | ADR 0002 (Clean Architecture leve) — DTOs de entrada/saída imutáveis na camada de aplicação e adaptadores de entrada/saída na apresentação, evitando que as rotas conheçam as entidades do domínio |
 | `docs/security/` | RNF-07 — relatório de análise de vulnerabilidades |
-| `docs/evidencias/` | RNF-14 e RNF-10 — evidências de cobertura de testes e de desempenho, para o README e o vídeo (issue #110) |
+| `docs/evidencias/` | RNF-14 e RNF-10 — evidências de cobertura de testes e de desempenho, para o README e o vídeo (issue #110), e da escala do HPA (RNF-17, issue #203) |
 | `docs/adr/` | ADR 0001 — registros de decisão de arquitetura no formato MADR, com o índice e o modelo em `docs/adr/README.md` |
 | `docs/fase1/` e `docs/fase2/` | Planejamento de cada fase do Tech Challenge: o roadmap da Fase 1, e o planejamento e o blueprint da Fase 2 |
 | `.github/workflows/` | Guia de desenvolvimento, seção 8.1 — CI no GitHub Actions (issue #29) |
-| `k8s/` e `k8s/base/` | RNF-17 e ADR 0012 — manifestos Kubernetes com Kustomize; a base comum entrou na issue #201, e os overlays `local` e `aws` entram nas issues #202 e #211 |
+| `k8s/` e `k8s/base/` | RNF-17 e ADR 0012 — manifestos Kubernetes com Kustomize; a base comum entrou na issue #201, o overlay `local` (Kubernetes do Docker Desktop) na issue #202, e o overlay `aws` entra na issue #211 |
 
 A porta do repositório no domínio é o que permite à camada `application` depender de uma abstração, e não da implementação em PostgreSQL, conforme exige a RNF-02.
 
@@ -135,7 +145,7 @@ Pontos de atenção:
 
 ## 6. Itens da Documentação Ainda Não Representados
 
-A pasta `migrations/` do Alembic (guia, seção 8.1) fica na raiz do projeto, junto com o `alembic.ini`, e foi criada na issue #25 com a revisão de base `0001_schema_base`, vazia; as tabelas entram com cada entidade (da `0002` à `0007`: `usuarios`, `clientes`, `servicos`, `veiculos`, `pecas`, `estoque_pecas` e as tabelas da OS, `ordens_servico`, `itens_servico`, `itens_peca` e `historico_status_os`). `src/infrastructure/config.py` (configuração) e `src/presentation/container.py` (montagem das dependências), decididos na issue #9, foram criados na issue #22; o container monta a engine, a fábrica de sessões, os serviços de token e de hash e o verificador do banco (issue #26). O login já está ligado: o container oferece `obter_autenticar_usuario` e executa a carga inicial de usuários na subida; as funções `obter_<caso_de_uso>` dos cadastros de usuários, clientes, veículos, serviços e peças também já existem, e as demais entram com os casos de uso do fluxo da OS.
+A pasta `migrations/` do Alembic (guia, seção 8.1) fica na raiz do projeto, junto com o `alembic.ini`, e foi criada na issue #25 com a revisão de base `0001_schema_base`, vazia; as tabelas entram com cada entidade (da `0002` à `0008`: `usuarios`, `clientes`, `servicos`, `veiculos`, `pecas`, `estoque_pecas`, as tabelas da OS, `ordens_servico`, `itens_servico`, `itens_peca` e `historico_status_os`, e `notificacoes_orcamento`, das notificações do webhook de decisão do orçamento). `src/infrastructure/config.py` (configuração) e `src/presentation/container.py` (montagem das dependências), decididos na issue #9, foram criados na issue #22; o container monta a engine, a fábrica de sessões, os serviços de token e de hash e o verificador do banco (issue #26). O login já está ligado: o container oferece `obter_autenticar_usuario` e executa a carga inicial de usuários na subida; as funções `obter_<caso_de_uso>` dos cadastros de usuários, clientes, veículos, serviços e peças também já existem, e as demais entram com os casos de uso do fluxo da OS.
 
 A autenticação JWT (seção 5), a configuração do PostgreSQL (RNF-08) e o `Dockerfile` com o `docker-compose.yml` (RNF-15) já estão implementados.
 

@@ -18,15 +18,22 @@ concurrency:
 jobs:
   deploy:
     name: Deploy no EKS
+    # Só a main é implantada: o disparo manual serve para reimplantar o commit atual dela (ADR 0011).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'deploy'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: aws
 
+    # As credenciais ficam no job porque o kubectl as usa a cada comando (`aws eks get-token`).
     env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
       AWS_DEFAULT_REGION: us-east-1
+      # Commit gravado na main pelo merge; no disparo manual, o commit atual dela.
+      COMMIT_IMPLANTADO: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
     steps:
       - name: Verificar se o deploy está habilitado
@@ -45,14 +52,13 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: steps.gate.outputs.habilitado == 'true'
+        with:
+          ref: ${{ env.COMMIT_IMPLANTADO }}
 
       - name: Autenticar no ECR, construir e publicar a imagem
         if: steps.gate.outputs.habilitado == 'true'
         id: ecr
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL }}
         run: |
           if [ -z "$ECR_REPOSITORY_URL" ]; then
@@ -60,16 +66,13 @@ jobs:
           fi
           REGISTRY="${ECR_REPOSITORY_URL%%/*}"
           aws ecr get-login-password --region "$AWS_DEFAULT_REGION" | docker login --username AWS --password-stdin "$REGISTRY"
-          docker build -t "${ECR_REPOSITORY_URL}:${GITHUB_SHA}" .
-          docker push "${ECR_REPOSITORY_URL}:${GITHUB_SHA}"
+          docker build -t "${ECR_REPOSITORY_URL}:${COMMIT_IMPLANTADO}" .
+          docker push "${ECR_REPOSITORY_URL}:${COMMIT_IMPLANTADO}"
           echo "url=${ECR_REPOSITORY_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Configurar acesso ao cluster EKS (update-kubeconfig)
         if: steps.gate.outputs.habilitado == 'true'
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           EKS_CLUSTER_NAME: ${{ vars.EKS_CLUSTER_NAME }}
         run: |
           CLUSTER="${EKS_CLUSTER_NAME:-siaes-eks}"
@@ -98,37 +101,57 @@ jobs:
             --from-literal="SMTP_SENHA=${SMTP_SENHA}" \
             --dry-run=client -o yaml | kubectl apply -f -
 
-      - name: Preparar overlay aws com imagem do ECR e endpoint do RDS
+      - name: Preparar overlay aws com imagem do ECR, endpoint do RDS e URL pública
         if: steps.gate.outputs.habilitado == 'true'
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
           RDS_HOST: ${{ vars.RDS_HOST }}
+          URL_PUBLICA: ${{ vars.URL_PUBLICA }}
           ECR_URL: ${{ steps.ecr.outputs.url }}
         run: |
           if [ -z "$RDS_HOST" ]; then
             RDS_HOST="$(aws rds describe-db-instances --db-instance-identifier siaes-postgres --query 'DBInstances[0].Endpoint.Address' --output text)"
           fi
           sed -i "s|REPLACE_ECR_REPOSITORY_URL|${ECR_URL}|g" k8s/overlays/aws/kustomization.yaml
-          sed -i "s|newTag: latest|newTag: ${GITHUB_SHA}|g" k8s/overlays/aws/kustomization.yaml
+          sed -i "s|newTag: latest|newTag: ${COMMIT_IMPLANTADO}|g" k8s/overlays/aws/kustomization.yaml
           sed -i "s|REPLACE_RDS_HOST|${RDS_HOST}|g" k8s/overlays/aws/kustomization.yaml
+          # O endereço do LoadBalancer só existe depois do primeiro deploy, que não pode falhar por isso.
+          if [ -z "$URL_PUBLICA" ]; then
+            URL_PUBLICA="http://localhost"
+            echo "::warning::URL_PUBLICA não definida; o link do e-mail ao cliente ficará incorreto."
+            {
+              echo "### URL_PUBLICA não definida"
+              echo ""
+              echo "O link do e-mail ao cliente aponta para \`http://localhost\`. Defina a variável \`URL_PUBLICA\` no environment \`aws\` com o endereço do LoadBalancer e rode o CD de novo."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          sed -i "s|REPLACE_URL_PUBLICA|${URL_PUBLICA}|g" k8s/overlays/aws/kustomization.yaml
 
       - name: Executar Job de migration antes do rollout
         if: steps.gate.outputs.habilitado == 'true'
         run: |
           kubectl delete job migration --namespace siaes --ignore-not-found
-          kubectl kustomize k8s/overlays/aws | python3 -c '
-          import sys, yaml
-          docs = [d for d in yaml.safe_load_all(sys.stdin) if d and d.get("kind") in ("Namespace", "ConfigMap", "Job")]
-          print(yaml.safe_dump_all(docs))
-          ' | kubectl apply -f -
-          kubectl wait --for=condition=complete job/migration --namespace siaes --timeout=300s
+          kubectl kustomize k8s/overlays/aws \
+            | yq 'select(.kind == "Namespace" or .kind == "ConfigMap" or .kind == "Job")' \
+            | kubectl apply -f -
+          # `kubectl wait` só enxergaria o sucesso; o laço também percebe a falha e mostra o log.
+          for i in $(seq 1 60); do
+            CONDICOES="$(kubectl get job migration --namespace siaes -o jsonpath='{.status.conditions[?(@.status=="True")].type}')"
+            case "$CONDICOES" in
+              *Complete*) exit 0 ;;
+              *Failed*) break ;;
+            esac
+            sleep 5
+          done
+          echo "::error::A migration falhou ou não terminou em 300 s."
+          kubectl logs job/migration --namespace siaes --tail=100 || true
+          exit 1
 
       - name: Aplicar manifestos do overlay aws e aguardar rollout
         if: steps.gate.outputs.habilitado == 'true'
         run: |
           kubectl apply -k k8s/overlays/aws
+          # Sem reiniciar, um segredo trocado no mesmo commit não chegaria aos pods.
+          kubectl rollout restart deployment/api --namespace siaes
           kubectl rollout status deployment/api --namespace siaes --timeout=300s
 
       - name: Verificar saúde da API pelo endereço do Service (GET /health)

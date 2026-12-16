@@ -7,9 +7,16 @@ from application.use_cases.aprovar_orcamento import AprovarOrcamento
 from application.use_cases.consultar_os_publica import ConsultarOSPublica
 from application.use_cases.rejeitar_orcamento import RejeitarOrcamento
 from presentation.container import (
+    AvisoAoCliente,
     obter_aprovar_orcamento,
+    obter_aviso_ao_cliente,
     obter_consultar_os_publica,
     obter_rejeitar_orcamento,
+)
+from presentation.controllers.acompanhamento_publico import (
+    aprovar_orcamento_controller,
+    consultar_os_controller,
+    rejeitar_orcamento_controller,
 )
 from presentation.middlewares.rate_limit import limite_publico
 from presentation.schemas.acompanhamento_publico import (
@@ -45,8 +52,7 @@ async def consultar_os(
 
     O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.
     """
-    acompanhamento = await consultar.executar(dados.numero, dados.documento, datetime.now(UTC))
-    return AcompanhamentoResponse.de_acompanhamento(acompanhamento)
+    return await consultar_os_controller(dados, datetime.now(UTC), consultar)
 
 
 @router.post(
@@ -74,8 +80,7 @@ async def aprovar_orcamento(
 ) -> AcompanhamentoResponse:
     """O cliente aprova o orçamento: a OS passa a `AGUARDANDO_EXECUCAO`, ou a `AGUARDANDO_PECA` se
     houver peça pendente (RF-26). Identifica-se como na consulta, pelo número e pelo CPF/CNPJ."""
-    acompanhamento = await aprovar.executar(dados.numero, dados.documento, datetime.now(UTC))
-    return AcompanhamentoResponse.de_acompanhamento(acompanhamento)
+    return await aprovar_orcamento_controller(dados, datetime.now(UTC), aprovar)
 
 
 @router.post(
@@ -100,8 +105,8 @@ async def rejeitar_orcamento(
     request: Request,
     dados: ConsultaPublicaRequest,
     rejeitar: Annotated[RejeitarOrcamento, Depends(obter_rejeitar_orcamento, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> AcompanhamentoResponse:
     """O cliente rejeita o orçamento: a OS passa a `CANCELADA` e as peças reservadas voltam ao
     estoque (RF-26, RF-18). Identifica-se como na consulta, pelo número e pelo CPF/CNPJ."""
-    acompanhamento = await rejeitar.executar(dados.numero, dados.documento, datetime.now(UTC))
-    return AcompanhamentoResponse.de_acompanhamento(acompanhamento)
+    return await rejeitar_orcamento_controller(dados, datetime.now(UTC), rejeitar, aviso)

@@ -13,6 +13,7 @@ from domain.events.domain_event import DomainEvent
 from domain.events.execucao_iniciada_event import ExecucaoIniciadaEvent
 from domain.events.orcamento_finalizado_event import OrcamentoFinalizadoEvent
 from domain.events.os_cancelada_event import OSCanceladaEvent
+from domain.events.status_os_alterado_event import StatusOSAlteradoEvent
 from domain.exceptions import (
     AcessoNegado,
     EntidadeNaoEncontrada,
@@ -26,6 +27,7 @@ from domain.exceptions import (
     PecasPendentes,
     TransicaoDeStatusInvalida,
 )
+from domain.value_objects.decisao_orcamento import DecisaoOrcamento
 from domain.value_objects.numero_os import NumeroOS
 from domain.value_objects.orcamento import Orcamento
 from domain.value_objects.origem_transicao import OrigemTransicao
@@ -35,6 +37,15 @@ from domain.value_objects.status_os import StatusOS
 from domain.value_objects.valor import Valor
 
 _CANCELAVEIS = frozenset(StatusOS) - {StatusOS.FINALIZADA, StatusOS.ENTREGUE, StatusOS.CANCELADA}
+# ADR 0008: só estes status de destino geram e-mail ao cliente (RF-29).
+_STATUS_NOTIFICADOS_AO_CLIENTE = frozenset(
+    {
+        StatusOS.AGUARDANDO_APROVACAO,
+        StatusOS.EM_EXECUCAO,
+        StatusOS.FINALIZADA,
+        StatusOS.CANCELADA,
+    }
+)
 
 
 @dataclass(eq=False)
@@ -64,6 +75,9 @@ class OrdemServico:
     orcamento: Orcamento | None = None
     historico: tuple[HistoricoStatusOS, ...] = ()
     _domain_events: list[DomainEvent] = field(default_factory=list, init=False, repr=False)
+    _eventos_de_notificacao: list[StatusOSAlteradoEvent] = field(
+        default_factory=list, init=False, repr=False
+    )
 
     def __post_init__(self):
         if not isinstance(self.numero, NumeroOS):
@@ -284,6 +298,14 @@ class OrdemServico:
         self._descartar_pendencias()
         self._acumular_os_cancelada(baixa_ja_realizada=False)
 
+    def decidir_orcamento(self, decisao: DecisaoOrcamento) -> None:
+        """Decisão informada por um sistema externo, pelo webhook: o histórico grava a origem
+        `CLIENTE`, sem usuário, como na rota pública (RF-28)."""
+        if decisao is DecisaoOrcamento.APROVADO:
+            self.aprovar_orcamento()
+        else:
+            self.rejeitar_orcamento()
+
     def liberar_para_execucao(self) -> None:
         """A OS só sai de `AGUARDANDO_PECA` quando todas as peças estão reservadas (RF-19)."""
         self._validar_transicao(StatusOS.AGUARDANDO_EXECUCAO, de={StatusOS.AGUARDANDO_PECA})
@@ -398,6 +420,12 @@ class OrdemServico:
         eventos, self._domain_events = self._domain_events, []
         return eventos
 
+    def collect_eventos_de_notificacao(self) -> list[StatusOSAlteradoEvent]:
+        """Separados de `collect_domain_events` porque o e-mail só sai depois da confirmação
+        da transação, fora do `EventDispatcher` (ADR 0008)."""
+        eventos, self._eventos_de_notificacao = self._eventos_de_notificacao, []
+        return eventos
+
     def _estimativa(self, momento_consulta: datetime) -> datetime | None:
         match self.status:
             case StatusOS.RECEBIDA | StatusOS.EM_DIAGNOSTICO | StatusOS.CANCELADA:
@@ -426,7 +454,7 @@ class OrdemServico:
         return item
 
     def _exigir_itens_editaveis(self) -> None:
-        if self.status != StatusOS.EM_DIAGNOSTICO:
+        if self.status not in (StatusOS.RECEBIDA, StatusOS.EM_DIAGNOSTICO):
             raise ItensBloqueados(self.status)
 
     def _descartar_pendencias(self) -> None:
@@ -460,7 +488,8 @@ class OrdemServico:
         usuario_id: UUID | None = None,
         motivo: str | None = None,
     ) -> datetime:
-        """Único ponto que altera o status: valida a origem e registra a transição (RF-24).
+        """Único ponto que altera o status: valida a origem, registra a transição (RF-24) e
+        acumula o aviso ao cliente nos status que o pedem (RF-29).
 
         Devolve o instante do registro, que os timestamps da OS reaproveitam.
         """
@@ -469,6 +498,16 @@ class OrdemServico:
         self._acrescentar_ao_historico(
             HistoricoStatusOS(self.status, destino, momento, origem, usuario_id, motivo)
         )
+        if destino in _STATUS_NOTIFICADOS_AO_CLIENTE:
+            self._eventos_de_notificacao.append(
+                StatusOSAlteradoEvent(
+                    os_id=self.id,
+                    numero=self.numero,
+                    status_anterior=self.status,
+                    status_novo=destino,
+                    occurred_on=momento,
+                )
+            )
         self.status = destino
         return momento
 

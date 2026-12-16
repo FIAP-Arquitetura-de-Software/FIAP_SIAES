@@ -90,7 +90,7 @@ A arquitetura está documentada nos quatro níveis do [modelo C4](docs/ddd/c4-mo
 │   └── desempenho/           Cenário do Locust (RNF-10)
 ├── docs/
 │   ├── ddd/                  Event Storming, Linguagem Ubíqua e modelo C4
-│   ├── evidencias/           Cobertura de testes e teste de desempenho
+│   ├── evidencias/           Cobertura de testes, teste de desempenho e escala do HPA
 │   └── security/             Análise de vulnerabilidades e revisão de segredos
 ├── .github/workflows/        Pipeline de CI
 ├── .env.example              Variáveis de ambiente, sem valores reais
@@ -159,9 +159,11 @@ cp .env.example .env
 | `POSTGRES_USER` e `POSTGRES_PASSWORD` | Usuário e senha do banco, criados pelo container `db` na primeira subida |
 | `JWT_SECRET_KEY` | Chave de assinatura dos tokens; use um texto aleatório e longo |
 | `ADMIN_PASSWORD` | Senha do Gerente padrão, `admin@oficina.com` |
+| `WEBHOOK_API_KEY` | Chave que o sistema externo envia no cabeçalho `X-API-Key` do webhook de decisão do orçamento (`POST /webhooks/orcamento`); use um texto aleatório com no mínimo 32 caracteres |
+| `SMTP_HOST`, `SMTP_PORTA`, `EMAIL_REMETENTE` e `URL_PUBLICA` | Servidor SMTP, remetente e endereço público da página de acompanhamento, usados no e-mail de mudança de status (RF-29). O `.env.example` já traz os valores do Mailpit; `SMTP_USUARIO` e `SMTP_SENHA` são opcionais |
 | `SEED_DEMO`, `DEMO_ATENDENTE_PASSWORD` e `DEMO_MECANICO_PASSWORD` | Opcionais: com `SEED_DEMO=true`, as duas senhas passam a ser obrigatórias (veja [Usuários de demonstração](#usuários-de-demonstração)) |
 
-Para gerar uma chave aleatória para o `JWT_SECRET_KEY`, use um dos comandos:
+Para gerar uma chave aleatória para o `JWT_SECRET_KEY` ou o `WEBHOOK_API_KEY`, use um dos comandos:
 
 ```bash
 openssl rand -base64 48
@@ -179,7 +181,7 @@ As demais variáveis já vêm com valores que funcionam no Docker Compose.
 docker compose up --build
 ```
 
-Na subida, o container `migration` aplica as migrations do banco e termina; em seguida, o container `app` sobe e cria o Gerente padrão (e os usuários e os dados de demonstração, com `SEED_DEMO=true`). A aplicação está pronta quando os dois serviços aparecem como `healthy` em `docker compose ps` e o `http://localhost:8000/health` responde `{"status": "online", "banco": "disponivel", ...}`.
+Na subida, o container `migration` aplica as migrations do banco e termina; em seguida, o container `app` sobe e cria o Gerente padrão (e os usuários e os dados de demonstração, com `SEED_DEMO=true`). A aplicação está pronta quando os dois serviços aparecem como `healthy` em `docker compose ps` e o `http://localhost:8000/health` responde `{"status": "online", "banco": "disponivel", ...}`. O container `mailpit` recebe os e-mails enviados ao cliente, sem entregá-los a ninguém, e mostra as mensagens em **http://localhost:8025**.
 
 **Para parar:**
 
@@ -335,5 +337,5 @@ O comando sai com código 1 se o p95 passar de 500 ms ou houver erro. O cenário
 - [Linguagem ubíqua](docs/ddd/linguagem-ubiqua.md)
 - [Modelo C4](docs/ddd/c4-model.md)
 - [Guia de desenvolvimento](docs/guia-de-desenvolvimento.md)
-- Evidências de qualidade: [cobertura de testes](docs/evidencias/cobertura.md) e [desempenho](docs/evidencias/desempenho.md)
+- Evidências de qualidade: [cobertura de testes](docs/evidencias/cobertura.md), [desempenho](docs/evidencias/desempenho.md) e [escala do HPA](docs/evidencias/escala-hpa.md)
 - Segurança: [análise de vulnerabilidades](docs/security/analise-de-vulnerabilidades.md) e [revisão de segredos](docs/security/revisao-de-segredos.md)
