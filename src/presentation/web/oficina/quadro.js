@@ -40,11 +40,12 @@ let ultimaConsulta = 0;
 
 export async function mostrarQuadro(alvo, sessao) {
   const areaDoAviso = el("div");
-  const areaDoQuadro = el("div", {}, el("p", { classe: "suave" }, "Carregando..."));
+  const areaDoQuadro = el("div", {}, avisoDeCarga());
   const irParaPagina = async (pagina) => {
     const resultado = await executarComAviso(areaDoAviso, () => carregar(areaDoQuadro, sessao, pagina, irParaPagina));
     // Os botões de página ficam no fim do quadro, longe do aviso de erro e do primeiro cartão.
     areaDoAviso.scrollIntoView({ block: "nearest" });
+    if (!resultado.ok && !areaDoQuadro.querySelector(".quadro")) trocarConteudo(areaDoQuadro);
     return resultado;
   };
   const seletorDeStatus = campoDeSelecao("Status", "status", OPCOES_DE_STATUS);
@@ -56,12 +57,14 @@ export async function mostrarQuadro(alvo, sessao) {
       onsubmit: (evento) => {
         evento.preventDefault();
         const dados = lerFormulario(filtros);
-        aplicarFiltros({
+        const mudou = aplicarFiltros({
           placa: dados.placa,
           documento: dados.documento,
           minhas: dados.minhas === "on",
           status: dados.status,
         });
+        // Se a consulta falhar, os botões do quadro anterior navegariam com os filtros novos.
+        if (mudou) trocarConteudo(areaDoQuadro, avisoDeCarga());
         irParaPagina(paginaAtual);
       },
     },
@@ -90,15 +93,20 @@ export async function mostrarQuadro(alvo, sessao) {
     areaDoAviso,
     areaDoQuadro,
   );
-  const { ok } = await irParaPagina(paginaAtual);
-  if (!ok) trocarConteudo(areaDoQuadro);
+  await irParaPagina(paginaAtual);
+}
+
+function avisoDeCarga() {
+  return el("p", { classe: "suave" }, "Carregando...");
 }
 
 function aplicarFiltros(novos) {
   const mudou = Object.entries(novos).some(([nome, valor]) => filtrosDoQuadro[nome] !== valor);
-  if (!mudou) return;
-  Object.assign(filtrosDoQuadro, novos);
-  paginaAtual = 1;
+  if (mudou) {
+    Object.assign(filtrosDoQuadro, novos);
+    paginaAtual = 1;
+  }
+  return mudou;
 }
 
 async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
