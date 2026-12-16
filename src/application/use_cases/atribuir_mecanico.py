@@ -11,8 +11,8 @@ class AtribuirMecanico:
     """O mecânico assume a OS, ou o Gerente a atribui a um mecânico, e ela passa a
     `EM_DIAGNOSTICO` (RF-16). As regras de quem pode atribuir ficam na `OrdemServico`.
 
-    Sem `mecanico_id`, o Mecânico assume a OS para si; os demais perfis precisam informá-lo. O
-    perfil é lido no cadastro do responsável, que pode ter mudado depois da emissão do token.
+    Sem `mecanico_id`, o Mecânico assume a OS para si, e o Gerente precisa informá-lo. O perfil é
+    lido no cadastro do responsável, que pode ter mudado depois da emissão do token.
     """
 
     def __init__(self, ordens: OrdemServicoRepository, usuarios: UsuarioRepository):
@@ -23,7 +23,7 @@ class AtribuirMecanico:
         self, os_id: UUID, mecanico_id: UUID | None, responsavel_id: UUID
     ) -> OrdemServicoDTO:
         responsavel = await self._usuarios.buscar_existente_por_id(responsavel_id)
-        if mecanico_id is None and responsavel.perfil != PerfilUsuario.MECANICO:
+        if mecanico_id is None and responsavel.perfil == PerfilUsuario.GERENTE:
             raise OrdemServicoInvalida("o mecânico é obrigatório")
         os = await self._ordens.buscar_por_id(os_id)
         if os is None:
