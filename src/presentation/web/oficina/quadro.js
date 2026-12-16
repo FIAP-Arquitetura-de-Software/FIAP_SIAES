@@ -121,13 +121,14 @@ async function carregar(areaDoQuadro, sessao, pagina, irParaPagina) {
   paginaAtual = pagina;
   for (const os of ordens) nomeDoMecanicoPorOS.set(os.id, os.mecanico_nome);
 
+  const textoSemOS = ultimaPagina > 1 ? "Nenhuma OS nesta página." : "Nenhuma OS.";
   const colunas = filtrosDoQuadro.status ? [filtrosDoQuadro.status] : STATUS_EM_ANDAMENTO;
   trocarConteudo(
     areaDoQuadro,
     el(
       "div",
       { classe: colunas.length === 1 ? "quadro quadro-de-um-status" : "quadro" },
-      colunas.map((status) => coluna(status, ordens.filter((os) => os.status === status))),
+      colunas.map((status) => coluna(status, ordens.filter((os) => os.status === status), textoSemOS)),
     ),
     ultimaPagina > 1 && navegacao(pagina, ultimaPagina, irParaPagina),
     el("p", { classe: "suave" }, `${resumoDaPagina(pagina, ordens.length, total)} ${horaDaAtualizacao()}`),
@@ -184,13 +185,13 @@ function navegacao(pagina, ultimaPagina, irParaPagina) {
   );
 }
 
-function coluna(status, ordens) {
+function coluna(status, ordens, textoSemOS) {
   return el(
     "section",
     // No celular as colunas vazias somem, para a lista mostrar só o que tem OS.
     { classe: ordens.length ? "coluna" : "coluna sem-os", "aria-label": NOMES_DOS_STATUS[status] },
     el("h2", {}, NOMES_DOS_STATUS[status], el("span", { classe: "contador" }, ordens.length)),
-    ordens.length ? ordens.map(cartaoDaOS) : el("p", { classe: "vazio" }, "Nenhuma OS."),
+    ordens.length ? ordens.map(cartaoDaOS) : el("p", { classe: "vazio" }, textoSemOS),
   );
 }
 
