@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-15 — PR da issue #223 (quadro de OS priorizado e paginado)
+
+**O que mudou:** a decisão "Interface web (POC)" da seção 8.1 do guia passou a descrever o quadro de OS por prioridade, com o seletor de "Em andamento" e os 9 status e a navegação entre páginas de 50 OS. O roteiro manual das telas, que estava só na descrição do PR #170, virou `docs/evidencias/roteiro-interface-web.md`, registrado na seção 3 do guia e em `docs/estrutura-de-pastas.md`. Detalhes em [ADR 0013](adr/0013-quadro-de-os-paginado.md).
+
+**Motivo:** cumprir a tarefa F8-01 do blueprint da Fase 2. O ADR 0005 mudou o contrato da listagem e deixou a forma de apresentar as páginas e as encerradas para esta issue.
+
 ## 2026-12-14 — PR da issue #204 (bootstrap do state do Terraform)
 
 **O que mudou:** nova pasta `infra/`, com `infra/bootstrap/`, que cria o bucket S3 do state com state local. A tabela da seção 3 do guia ganhou as linhas de `infra/` e de `infra/bootstrap/`, e `docs/estrutura-de-pastas.md` registra as pastas. Detalhes em [ADR 0010](adr/0010-terraform-state-e-execucao.md).
