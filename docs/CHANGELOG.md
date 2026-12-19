@@ -4,6 +4,18 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-16 — PR #260 (entrega contínua no EKS)
+
+**O que mudou:** a seção 7 do guia ganhou a regra da label `deploy`, e a seção 8.1 a decisão "CD (GitHub Actions)", documentando o workflow `.github/workflows/cd.yml`: disparo por PR mesclado com a label ou manual só na `main`, trava `DEPLOY_HABILITADO`, imagem no ECR, Secret, migration antes do rollout e conferência do `/health`. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md).
+
+**Motivo:** cumprir o ADR 0011 e a issue #212. O deploy depende de uma escolha explícita (label ou disparo manual) porque o Learner Lab tem créditos e sessões limitados, e só a `main` é implantada para que o cluster não receba código sem revisão.
+
+## 2026-12-15 — PR da issue #223 (quadro de OS priorizado e paginado)
+
+**O que mudou:** a decisão "Interface web (POC)" da seção 8.1 do guia passou a descrever o quadro de OS por prioridade, com o seletor de "Em andamento" e os 9 status e a navegação entre páginas de 50 OS. O roteiro manual das telas, que estava só na descrição do PR #170, virou `docs/evidencias/roteiro-interface-web.md`, registrado na seção 3 do guia e em `docs/estrutura-de-pastas.md`. Detalhes em [ADR 0013](adr/0013-quadro-de-os-paginado.md).
+
+**Motivo:** cumprir a tarefa F8-01 do blueprint da Fase 2. O ADR 0005 mudou o contrato da listagem e deixou a forma de apresentar as páginas e as encerradas para esta issue.
+
 ## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
 
 **O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
