@@ -18,7 +18,7 @@ k8s/
     ├── local/                Kubernetes do Docker Desktop (issue #202)
     │   ├── kustomization.yaml   imagem siaes:local, API em localhost:8080, metrics-server v0.7.2
     │   └── postgres.yaml        PostgreSQL 16 em StatefulSet, com os dados num PVC de 1 Gi
-    └── aws/                  EKS, na issue #211
+    └── aws/                  EKS (issue #211): imagem do ECR, endereço do RDS e Service LoadBalancer
 ```
 
 A base não roda sozinha: a imagem, o banco e o acesso externo à API vêm dos overlays. A base já aponta o `POSTGRES_HOST` para o Service `postgres` do overlay local; o overlay aws troca o endereço pelo do RDS.
@@ -128,6 +128,18 @@ kubectl delete -k k8s/overlays/local
 ```
 
 O comando apaga o namespace `siaes`, com o Secret e o volume do banco, e o metrics-server do `kube-system`.
+
+## Cluster na AWS (EKS)
+
+Não aplique o overlay `aws` à mão. O arquivo guarda marcadores no lugar de valores que só existem depois de provisionada a infraestrutura, e o CD os substitui antes do `kubectl apply -k k8s/overlays/aws`:
+
+| Marcador | Substituído por |
+| :--- | :--- |
+| `REPLACE_ECR_REPOSITORY_URL` | URL do repositório ECR (output `ecr_repository_url` do Terraform), com a tag do commit |
+| `REPLACE_RDS_HOST` | Endereço do RDS (output `rds_address` do Terraform) |
+| `REPLACE_URL_PUBLICA` | Variável `URL_PUBLICA` do environment `aws`, com o endereço do LoadBalancer. Só existe depois do primeiro deploy: o link do e-mail ao cliente (ADR 0008) fica incorreto até ela ser preenchida |
+
+Sem a substituição, a imagem não é baixada e a API aponta para um banco inexistente. `kubectl kustomize k8s/overlays/aws` renderiza com os marcadores, e é isso que o CI confere. O Service `api` vira `LoadBalancer`; o Mailpit continua `ClusterIP` e é acessado por `kubectl port-forward -n siaes svc/mailpit 8025:8025`.
 
 ## Migration
 
