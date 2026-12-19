@@ -63,3 +63,4 @@ Alternativa escolhida e a regra que passa a valer.
 | [0010](0010-terraform-state-e-execucao.md) | State e execução do Terraform | Aceito |
 | [0011](0011-entrega-continua-por-label.md) | Entrega contínua disparada por label | Aceito |
 | [0012](0012-kubernetes-kustomize-e-hpa.md) | Kubernetes com Kustomize, Job de migration e HPA | Aceito |
+| [0013](0013-quadro-de-os-paginado.md) | Quadro de OS por prioridade, com filtro de status e páginas | Aceito |

@@ -473,6 +473,26 @@ tr.inativo td {
   color: var(--texto-suave);
 }
 
+.quadro-de-um-status .coluna {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
+  gap: 0 0.5rem;
+}
+
+.quadro-de-um-status .coluna h2 {
+  grid-column: 1 / -1;
+}
+
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 .vazio {
   color: var(--texto-suave);
   font-size: 0.85rem;
