@@ -26,4 +26,6 @@ class ReporPeca:
         estoque.repor(quantidade)
         await self._estoques.salvar(estoque)
         await self._eventos.despachar(estoque.collect_domain_events())
-        return PecaDTO.de_entidades(peca, estoque)
+        # O `AlocacaoPecasPendentesHandler` relê o estoque e grava a alocação em outra instância;
+        # a resposta precisa do estoque relido para trazer a reserva e o saldo atuais (RF-19).
+        return PecaDTO.de_entidades(peca, await self._estoques.buscar_por_peca(peca.id))

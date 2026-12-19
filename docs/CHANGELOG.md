@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-16 — PR #261, da issue #240 (autoatribuição do mecânico no caso de uso)
+
+**O que mudou:** a decisão "Atribuição do mecânico (RF-16)" da seção 8.1 do guia registra que o caso de uso `AtribuirMecanico` resolve o `mecanico_id` omitido, com o perfil lido no cadastro do responsável. Antes, o controller resolvia o campo com o perfil do token.
+
+**Motivo:** a autoatribuição é regra de negócio e estava na camada `presentation`. O [ADR 0002](adr/0002-clean-architecture-leve.md) reserva ao controller a conversão da requisição no DTO de entrada, e a seção 5.5 do guia proíbe regra de negócio nele.
+
 ## 2026-12-15 — PR da issue #223 (quadro de OS priorizado e paginado)
 
 **O que mudou:** a decisão "Interface web (POC)" da seção 8.1 do guia passou a descrever o quadro de OS por prioridade, com o seletor de "Em andamento" e os 9 status e a navegação entre páginas de 50 OS. O roteiro manual das telas, que estava só na descrição do PR #170, virou `docs/evidencias/roteiro-interface-web.md`, registrado na seção 3 do guia e em `docs/estrutura-de-pastas.md`. Detalhes em [ADR 0013](adr/0013-quadro-de-os-paginado.md).
