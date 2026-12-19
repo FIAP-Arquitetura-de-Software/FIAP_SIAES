@@ -73,9 +73,9 @@ async def test_cancela_a_os_e_devolve_as_reservas_ao_saldo(cancelar, ordens, est
     cancelada = transicao.resultado
     assert [aviso.status_novo for aviso in transicao.notificacoes] == [StatusOS.CANCELADA]
 
-    assert cancelada.status is StatusOS.CANCELADA
+    assert cancelada.status == "CANCELADA"
     assert (estoque.quantidade_reservada, estoque.saldo_disponivel()) == (0, 10)
-    registro = cancelada.historico[-1]
+    registro = os.historico[-1]
     assert (registro.status_novo, registro.motivo, registro.usuario_id) == (
         StatusOS.CANCELADA,
         MOTIVO,

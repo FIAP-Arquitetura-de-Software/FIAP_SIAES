@@ -76,10 +76,10 @@ async def test_mecanico_atribuido_inicia_a_execucao_e_as_pecas_recebem_baixa(
     iniciada = transicao.resultado
     assert [aviso.status_novo for aviso in transicao.notificacoes] == [StatusOS.EM_EXECUCAO]
 
-    assert iniciada.status is StatusOS.EM_EXECUCAO
-    assert iniciada.data_inicio_execucao >= ANTES
+    assert iniciada.status == "EM_EXECUCAO"
+    assert os.data_inicio_execucao >= ANTES
     assert (estoque.quantidade_fisica, estoque.quantidade_reservada) == (3, 0)
-    registro = iniciada.historico[-1]
+    registro = os.historico[-1]
     assert (registro.status_novo, registro.usuario_id) == (StatusOS.EM_EXECUCAO, mecanico.id)
 
 
@@ -92,7 +92,7 @@ async def test_gerente_inicia_a_execucao_de_qualquer_os(iniciar, ordens, usuario
 
     iniciada = transicao.resultado
 
-    assert iniciada.status is StatusOS.EM_EXECUCAO
+    assert iniciada.status == "EM_EXECUCAO"
     assert estoque.quantidade_fisica == 3
 
 

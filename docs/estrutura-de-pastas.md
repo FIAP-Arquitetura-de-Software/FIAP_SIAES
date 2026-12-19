@@ -42,6 +42,7 @@ src/
 │       └── jwt_token_service.py
 └── presentation/
     ├── main.py
+    ├── documentacao_openapi.py
     ├── controllers/
     ├── presenters/
     ├── routers/
@@ -62,6 +63,10 @@ docs/
 ├── fase1/
 ├── fase2/
 └── security/
+k8s/
+├── base/
+└── overlays/
+    └── local/
 ```
 
 ---
@@ -96,10 +101,11 @@ A pasta `src/api/` foi removida, pois a RNF-01 nomeia a camada de entrada como `
 | `src/infrastructure/notificacoes/` | [ADR 0008](adr/0008-notificacao-de-status-por-email.md) — adaptador SMTP do e-mail de mudança de status ao cliente (RF-29, issue #197) |
 | `src/application/dtos/`, `src/presentation/controllers/` e `src/presentation/presenters/` | ADR 0002 (Clean Architecture leve) — DTOs de entrada/saída imutáveis na camada de aplicação e adaptadores de entrada/saída na apresentação, evitando que as rotas conheçam as entidades do domínio |
 | `docs/security/` | RNF-07 — relatório de análise de vulnerabilidades |
-| `docs/evidencias/` | RNF-14 e RNF-10 — evidências de cobertura de testes e de desempenho, para o README e o vídeo (issue #110) |
+| `docs/evidencias/` | RNF-14 e RNF-10 — evidências de cobertura de testes e de desempenho, para o README e o vídeo (issue #110), e da escala do HPA (RNF-17, issue #203), e o roteiro manual da interface web (issue #223) |
 | `docs/adr/` | ADR 0001 — registros de decisão de arquitetura no formato MADR, com o índice e o modelo em `docs/adr/README.md` |
 | `docs/fase1/` e `docs/fase2/` | Planejamento de cada fase do Tech Challenge: o roadmap da Fase 1, e o planejamento e o blueprint da Fase 2 |
 | `.github/workflows/` | Guia de desenvolvimento, seção 8.1 — CI no GitHub Actions (issue #29) |
+| `k8s/` e `k8s/base/` | RNF-17 e ADR 0012 — manifestos Kubernetes com Kustomize; a base comum entrou na issue #201, o overlay `local` (Kubernetes do Docker Desktop) na issue #202, e o overlay `aws` entra na issue #211 |
 
 A porta do repositório no domínio é o que permite à camada `application` depender de uma abstração, e não da implementação em PostgreSQL, conforme exige a RNF-02.
 

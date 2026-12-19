@@ -4,11 +4,41 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-15 — PR da issue #223 (quadro de OS priorizado e paginado)
+
+**O que mudou:** a decisão "Interface web (POC)" da seção 8.1 do guia passou a descrever o quadro de OS por prioridade, com o seletor de "Em andamento" e os 9 status e a navegação entre páginas de 50 OS. O roteiro manual das telas, que estava só na descrição do PR #170, virou `docs/evidencias/roteiro-interface-web.md`, registrado na seção 3 do guia e em `docs/estrutura-de-pastas.md`. Detalhes em [ADR 0013](adr/0013-quadro-de-os-paginado.md).
+
+**Motivo:** cumprir a tarefa F8-01 do blueprint da Fase 2. O ADR 0005 mudou o contrato da listagem e deixou a forma de apresentar as páginas e as encerradas para esta issue.
+
+## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
+
+**O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
+
+**Motivo:** cumprir as ações do ADR 0008 e a tarefa F2-08 do blueprint da Fase 2.
+
 ## 2026-12-03 — PR da issue #195 (webhook de decisão do orçamento)
 
-**O que mudou:** a seção 8.1 do guia ganhou a decisão "Webhook de decisão do orçamento (RF-28)", e a decisão "Documentação do Swagger" passou a citar o esquema `APIKeyHeader` do webhook. A seção 5.5 ganhou o código `NOTIFICACAO_DIVERGENTE` e o `401` da chave de API, e a seção 5.6, a regra da autenticação do webhook pela chave. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Webhook de decisão do orçamento (RF-28)", e a decisão "Documentação do Swagger" passou a citar o esquema `APIKeyHeader` do webhook. A seção 5.5 ganhou o código `NOTIFICACAO_DIVERGENTE` e o `401` da chave de API, e a seção 5.6, a regra da autenticação do webhook pela chave, que tem no mínimo 32 caracteres porque a rota não tem limite de requisições. Detalhes em [ADR 0007](adr/0007-webhook-de-decisao-do-orcamento.md).
 
 **Motivo:** cumprir a tarefa F2-06 do blueprint da Fase 2, com as ações do ADR 0007 nas seções 5.5, 5.6 e 8.1 do guia.
+
+## 2026-12-03 — PR da issue #209 (validação dos manifestos Kubernetes no CI)
+
+**O que mudou:** a decisão "CI (GitHub Actions)" da seção 8.1 do guia ganhou o passo `kubectl kustomize` de cada overlay de `k8s/overlays/`, em todo PR. Um overlay que não renderiza faz o job falhar. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md) e [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
+**Motivo:** cumprir a tarefa F5-01 do blueprint da Fase 2 (RNF-19). Um manifesto quebrado aparece no PR, e não só no deploy por label.
+
+## 2026-12-02 — PR da issue #202 (overlay local do Kubernetes)
+
+**O que mudou:** nova pasta `k8s/overlays/local/`, com o Postgres em StatefulSet, o metrics-server e a API exposta em `localhost:8080`. A tabela da seção 3 do guia ganhou a linha dos overlays, e `docs/estrutura-de-pastas.md` registra a pasta. O `k8s/README.md` documenta o modo Kubeadm do Docker Desktop como pré-requisito. Detalhes em [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
+**Motivo:** cumprir a tarefa F3-04 do blueprint da Fase 2 (RNF-17). No modo kind do Docker Desktop o cluster não enxerga as imagens locais, e a porta 80 do Windows costuma estar ocupada pelo sistema; as duas limitações apareceram no teste e ficaram registradas.
+
+## 2026-12-02 — PR da issue #201 (base dos manifestos Kubernetes)
+
+**O que mudou:** nova pasta `k8s/`, com a base do Kustomize (`k8s/base/`) e o `k8s/README.md`. A tabela da seção 3 do guia ganhou a linha dos manifestos Kubernetes, e `docs/estrutura-de-pastas.md` registra a pasta na árvore e na tabela das pastas criadas. Detalhes em [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
+**Motivo:** cumprir a tarefa F3-03 do blueprint da Fase 2 (RNF-17). A pasta já estava prevista no ADR 0012 e na seção 5.2 do blueprint; faltava registrá-la no guia, como pede a seção 3.
 
 ## 2026-12-02 — PR da issue #194 (registro das notificações de decisão do orçamento)
 
@@ -16,11 +46,11 @@ Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recente
 
 **Motivo:** cumprir a tarefa F2-05 do blueprint da Fase 2. A tabela guarda cada notificação recebida pelo webhook e é a base da idempotência do reenvio (RF-28), que a F2-06 usa.
 
-## 2026-12-03 — PR da issue #197 (e-mail de mudança de status)
+## 2026-12-02 — PR da issue #199 (migration separada da subida da API)
 
-**O que mudou:** nova pasta `src/infrastructure/notificacoes/`, com o adaptador `SmtpNotificadorDeStatus` da porta nova `application/ports/notificador_de_status.py`, registrados nas seções 2, 2.2 e 3 do guia e em `docs/estrutura-de-pastas.md`. A seção 8.1 ganhou a decisão "E-mail de mudança de status (RF-29)": os casos de uso das transições para os 4 status notificados devolvem `ResultadoComNotificacoes`, e a rota agenda o envio com `BackgroundTasks` depois da confirmação da transação. Detalhes em [ADR 0008](adr/0008-notificacao-de-status-por-email.md).
+**O que mudou:** a decisão "Migrations" da seção 8.1 do guia deixa de aplicar `alembic upgrade head` no `CMD` do Dockerfile. O `CMD` executa só o Uvicorn, e o `docker-compose.yml` ganha o serviço `migration`, com a mesma imagem, do qual a `app` depende (`service_completed_successfully`). Detalhes em [ADR 0012](adr/0012-kubernetes-kustomize-e-hpa.md).
 
-**Motivo:** cumprir as ações do ADR 0008 e a tarefa F2-08 do blueprint da Fase 2.
+**Motivo:** cumprir a ação do ADR 0012 e a tarefa F3-01 do blueprint da Fase 2. Com várias réplicas da API no Kubernetes, cada uma rodaria a migration ao subir; separada, ela roda uma vez por subida no Compose e, no cluster, em um Job.
 
 ## 2026-11-29 — PR #228 (estrutura de DTOs, controllers e presenters)
 

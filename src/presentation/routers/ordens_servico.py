@@ -43,9 +43,22 @@ from presentation.container import (
 )
 from presentation.controllers.ordem_servico import (
     abrir_os_controller,
+    aprovar_orcamento_no_balcao_controller,
+    atribuir_mecanico_controller,
+    cancelar_os_controller,
+    concluir_manutencao_controller,
+    concluir_orcamento_controller,
     detalhar_os_controller,
+    entregar_veiculo_controller,
+    incluir_peca_controller,
+    incluir_servico_controller,
+    iniciar_execucao_controller,
     listar_os_controller,
+    rejeitar_orcamento_no_balcao_controller,
+    remover_peca_controller,
+    remover_servico_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.dependencies import exigir_perfis
 from presentation.schemas.erro import ErroResponse
 from presentation.schemas.ordem_servico import (
@@ -130,7 +143,7 @@ _ITEM_RECUSADO = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "model": ErroResponse,
         "description": (
-            "OS fora de `EM_DIAGNOSTICO`, serviço ou peça excluído, item repetido ou "
+            "OS a partir de `AGUARDANDO_APROVACAO`, serviço ou peça excluído, item repetido ou "
             "dados fora do formato."
         ),
     }
@@ -222,6 +235,13 @@ async def listar_os(
 
 @router.get(
     "/{id}",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
+    description=(
+        "Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a "
+        "estimativa de entrega do momento da consulta (RF-15, RF-25).\n\n"
+        "Correspondência dos status (ADR 0006):\n\n"
+        f"{TABELA_CORRESPONDENCIA_STATUS}"
+    ),
     responses={
         status.HTTP_404_NOT_FOUND: {"model": ErroResponse, "description": "OS não encontrada."}
     },
@@ -231,8 +251,6 @@ async def detalhar_os(
     _usuario: Annotated[UsuarioAutenticado, Depends(_CONSULTA)],
     detalhar: Annotated[DetalharOrdemServico, Depends(obter_detalhar_ordem_servico)],
 ) -> OSDetalheResponse:
-    """Todos os dados da OS, com itens, quantidades reservadas e pendentes, histórico e a
-    estimativa de entrega do momento da consulta (RF-15, RF-25)."""
     return await detalhar_os_controller(id, datetime.now(UTC), detalhar)
 
 
@@ -258,11 +276,9 @@ async def atribuir_mecanico(
 ) -> OSResponse:
     """O Mecânico assume a OS, e o Gerente a atribui ao mecânico informado em `mecanico_id`. A OS
     passa de `RECEBIDA` para `EM_DIAGNOSTICO` (RF-16)."""
-    mecanico_id = dados.mecanico_id if dados else None
-    if mecanico_id is None and usuario.perfil == PerfilUsuario.MECANICO:
-        mecanico_id = usuario.usuario_id
-    os = await atribuir.executar(id, mecanico_id, usuario.usuario_id)
-    return OSResponse.de_entidade(os)
+    return await atribuir_mecanico_controller(
+        id, usuario.usuario_id, usuario.perfil, dados, atribuir
+    )
 
 
 @router.post(
@@ -276,8 +292,9 @@ async def incluir_servico(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     incluir: Annotated[IncluirServicoNaOS, Depends(obter_incluir_servico_na_os, scope="function")],
 ) -> OSItensResponse:
-    """Inclui um serviço ativo do catálogo na OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
-    return OSItensResponse.de_entidade(await incluir.executar(id, dados.servico_id))
+    """Inclui um serviço ativo do catálogo na OS, que precisa estar em `RECEBIDA` ou
+    `EM_DIAGNOSTICO` (RF-17, ADR 0004)."""
+    return await incluir_servico_controller(id, dados, incluir)
 
 
 @router.delete(
@@ -291,8 +308,9 @@ async def remover_servico(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     remover: Annotated[RemoverServicoDaOS, Depends(obter_remover_servico_da_os, scope="function")],
 ) -> None:
-    """Tira o serviço da OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
-    await remover.executar(id, servico_id)
+    """Tira o serviço da OS, que precisa estar em `RECEBIDA` ou `EM_DIAGNOSTICO`
+    (RF-17, ADR 0004)."""
+    await remover_servico_controller(id, servico_id, remover)
 
 
 @router.post(
@@ -306,9 +324,10 @@ async def incluir_peca(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     incluir: Annotated[IncluirPecaNaOS, Depends(obter_incluir_peca_na_os, scope="function")],
 ) -> OSItensResponse:
-    """Inclui uma peça ativa do catálogo na OS, com a quantidade, que precisa estar em
-    `EM_DIAGNOSTICO`. A reserva no estoque só acontece na conclusão do orçamento (RF-17, RF-18)."""
-    return OSItensResponse.de_entidade(await incluir.executar(id, dados.peca_id, dados.quantidade))
+    """Inclui uma peça ativa do catálogo na OS, com a quantidade, que precisa estar em `RECEBIDA`
+    ou `EM_DIAGNOSTICO`. A reserva no estoque só acontece na conclusão do orçamento
+    (RF-17, RF-18, ADR 0004)."""
+    return await incluir_peca_controller(id, dados, incluir)
 
 
 @router.delete(
@@ -322,8 +341,8 @@ async def remover_peca(
     _usuario: Annotated[UsuarioAutenticado, Depends(_DIAGNOSTICO)],
     remover: Annotated[RemoverPecaDaOS, Depends(obter_remover_peca_da_os, scope="function")],
 ) -> None:
-    """Tira a peça da OS, que precisa estar em `EM_DIAGNOSTICO` (RF-17)."""
-    await remover.executar(id, peca_id)
+    """Tira a peça da OS, que precisa estar em `RECEBIDA` ou `EM_DIAGNOSTICO` (RF-17, ADR 0004)."""
+    await remover_peca_controller(id, peca_id, remover)
 
 
 @router.post(
@@ -338,9 +357,7 @@ async def concluir_orcamento(
 ) -> OSItensResponse:
     """Congela os valores vigentes do catálogo e envia o orçamento ao cliente: a OS passa de
     `EM_DIAGNOSTICO` para `AGUARDANDO_APROVACAO` (RF-17)."""
-    return OSItensResponse.de_entidade(
-        aviso.agendar(await finalizar.executar(id, usuario.usuario_id))
-    )
+    return await concluir_orcamento_controller(id, usuario.usuario_id, finalizar, aviso)
 
 
 @router.post(
@@ -365,9 +382,7 @@ async def cancelar_os(
     aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> OSResponse:
     """Cancela a OS com o motivo e devolve as peças reservadas ao estoque (RF-23, RF-18)."""
-    return OSResponse.de_entidade(
-        aviso.agendar(await cancelar.executar(id, gerente.usuario_id, dados.motivo))
-    )
+    return await cancelar_os_controller(id, dados, gerente.usuario_id, cancelar, aviso)
 
 
 @router.post(
@@ -392,9 +407,7 @@ async def iniciar_execucao(
 ) -> OSItensResponse:
     """A OS passa de `AGUARDANDO_EXECUCAO` para `EM_EXECUCAO`, o início é gravado e as peças
     reservadas recebem a baixa definitiva no estoque (RF-20)."""
-    return OSItensResponse.de_entidade(
-        aviso.agendar(await iniciar.executar(id, usuario.usuario_id))
-    )
+    return await iniciar_execucao_controller(id, usuario.usuario_id, iniciar, aviso)
 
 
 @router.post(
@@ -419,9 +432,7 @@ async def concluir_manutencao(
 ) -> OSItensResponse:
     """A OS passa de `EM_EXECUCAO` para `FINALIZADA`, o momento da conclusão é gravado e os itens
     deixam de aceitar alterações (RF-21)."""
-    return OSItensResponse.de_entidade(
-        aviso.agendar(await concluir.executar(id, usuario.usuario_id))
-    )
+    return await concluir_manutencao_controller(id, usuario.usuario_id, concluir, aviso)
 
 
 @router.post(
@@ -441,7 +452,7 @@ async def entregar_veiculo(
 ) -> OSItensResponse:
     """A OS passa de `FINALIZADA` para `ENTREGUE`, estado final, só para Atendente e Gerente
     (RF-22)."""
-    return OSItensResponse.de_entidade(await entregar.executar(id, usuario.usuario_id))
+    return await entregar_veiculo_controller(id, usuario.usuario_id, entregar)
 
 
 _DECISAO_RECUSADA = {
@@ -463,7 +474,7 @@ async def aprovar_orcamento_no_balcao(
 ) -> OSItensResponse:
     """Registra a aprovação que o cliente deu no balcão, com o funcionário no histórico: a OS vai
     a `AGUARDANDO_EXECUCAO`, ou a `AGUARDANDO_PECA` com peça pendente (RF-26)."""
-    return OSItensResponse.de_entidade(await aprovar.executar(id, usuario.usuario_id))
+    return await aprovar_orcamento_no_balcao_controller(id, usuario.usuario_id, aprovar)
 
 
 @router.post("/{id}/orcamento/rejeicao", responses=_DECISAO_RECUSADA)
@@ -477,6 +488,4 @@ async def rejeitar_orcamento_no_balcao(
 ) -> OSItensResponse:
     """Registra a rejeição que o cliente deu no balcão: a OS é cancelada e as peças reservadas
     voltam ao estoque (RF-26, RF-18)."""
-    return OSItensResponse.de_entidade(
-        aviso.agendar(await rejeitar.executar(id, usuario.usuario_id))
-    )
+    return await rejeitar_orcamento_no_balcao_controller(id, usuario.usuario_id, rejeitar, aviso)
