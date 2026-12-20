@@ -531,6 +531,25 @@ async def test_conclusao_reserva_toda_a_quantidade_quando_ha_saldo(
     assert await _estoque(cliente_http, mecanico, peca["id"]) == (10, 2, 8)
 
 
+async def test_resposta_da_conclusao_traz_a_reserva_do_handler(
+    cliente_http, atendente, mecanico, gerente
+):
+    peca = await _peca_com_saldo(cliente_http, gerente, saldo=10)
+    aberta = await cliente_http.post(
+        "/ordens-servico", json=ABERTURA, headers=_cabecalho(atendente)
+    )
+    os_id = aberta.json()["id"]
+    await cliente_http.post(f"/ordens-servico/{os_id}/mecanico", headers=_cabecalho(mecanico))
+    await _incluir_peca(cliente_http, mecanico, os_id, peca["id"], 2)
+
+    resposta = await _concluir(cliente_http, mecanico, os_id)
+
+    assert resposta.status_code == 200
+    assert [
+        (p["quantidade_reservada"], p["quantidade_pendente"]) for p in resposta.json()["pecas"]
+    ] == [(2, 0)]
+
+
 async def test_conclusao_reserva_o_que_ha_e_deixa_o_resto_pendente(
     cliente_http, atendente, mecanico, gerente
 ):
@@ -636,6 +655,7 @@ async def test_reposicao_libera_a_os_em_aguardando_peca_para_a_execucao(
     resposta = await _repor(cliente_http, mecanico, peca["id"], 2)
 
     assert resposta.status_code == 200
+    assert (resposta.json()["quantidade_reservada"], resposta.json()["saldo_disponivel"]) == (2, 0)
     assert await _situacao(cliente_http, mecanico, os_id) == ("AGUARDANDO_EXECUCAO", 2, 0)
     registro = (await _detalhe(cliente_http, mecanico, os_id))["historico"][-1]
     assert (registro["status_anterior"], registro["status_novo"]) == (
@@ -698,6 +718,7 @@ async def test_ajuste_da_quantidade_fisica_para_cima_tambem_aloca(
     )
 
     assert resposta.status_code == 200
+    assert (resposta.json()["quantidade_reservada"], resposta.json()["saldo_disponivel"]) == (2, 3)
     assert await _situacao(cliente_http, mecanico, os_id) == ("AGUARDANDO_EXECUCAO", 2, 0)
     assert await _estoque(cliente_http, mecanico, peca["id"]) == (5, 2, 3)
 

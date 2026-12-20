@@ -23,7 +23,6 @@ from application.use_cases.rejeitar_orcamento_no_balcao import RejeitarOrcamento
 from application.use_cases.remover_peca_da_os import RemoverPecaDaOS
 from application.use_cases.remover_servico_da_os import RemoverServicoDaOS
 from domain.value_objects.documento import Documento
-from domain.value_objects.perfil_usuario import PerfilUsuario
 from domain.value_objects.placa import Placa
 from domain.value_objects.status_os import StatusOS
 from presentation.container import AvisoAoCliente
@@ -110,13 +109,10 @@ async def detalhar_os_controller(
 async def atribuir_mecanico_controller(
     id: UUID,
     usuario_id: UUID,
-    perfil: PerfilUsuario,
     dados: AtribuirMecanicoRequest | None,
     caso_de_uso: AtribuirMecanico,
 ) -> OSResponse:
     mecanico_id = dados.mecanico_id if dados else None
-    if mecanico_id is None and perfil == PerfilUsuario.MECANICO:
-        mecanico_id = usuario_id
     return apresentar_os(await caso_de_uso.executar(id, mecanico_id, usuario_id))
 
 
