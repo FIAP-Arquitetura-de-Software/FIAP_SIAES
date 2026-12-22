@@ -1,19 +1,49 @@
 # SIAES - Sistema Integrado de Atendimento e Execução de Serviços
 
-MVP de gestão de uma oficina mecânica, desenvolvido para o Tech Challenge da Fase 1 da pós-graduação SOAT (Software Architecture) da FIAP.
+Sistema de gestão de uma oficina mecânica, desenvolvido para o Tech Challenge da pós-graduação SOAT (Software Architecture) da FIAP. Este README descreve a entrega da **Fase 2**.
+
+| Entregável | Onde está |
+| :--- | :--- |
+| Desenho da arquitetura | [Componentes](#componentes), [infraestrutura](#infraestrutura-na-aws) e [fluxo de deploy](#fluxo-de-deploy) |
+| Collection das APIs | [`docs/postman/`](docs/postman/), com as instruções em [Collection Postman](#collection-postman) |
+| Swagger | `/docs` no endereço da API: http://localhost:8000/docs no Docker Compose ([como autenticar](#swagger-e-autenticação)) |
+| Vídeo de demonstração | Ainda não publicado (issue [#221](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/221)) |
+| Manifestos Kubernetes | [`k8s/`](k8s/README.md) |
+| Terraform | [`infra/`](infra/README.md) |
+| Pipelines | [`.github/workflows/`](.github/workflows/): `ci.yml`, `terraform.yml` e `cd.yml` |
 
 ## Objetivo
 
 Organizar o atendimento da oficina do primeiro contato com o cliente até a entrega do veículo. O sistema controla as ordens de serviço (OS), o orçamento, o estoque de peças e o acompanhamento pelo cliente, com regras de negócio explícitas, rastreabilidade de cada mudança de status e segurança no acesso às informações.
 
+### Objetivos da Fase 2
+
+A oficina vai abrir novas unidades e precisa de alta disponibilidade, deploy automatizado e escala nos horários de pico. Sobre o MVP da Fase 1, esta fase:
+
+- **Refatora o código** para uma Clean Architecture leve, com DTOs, controllers e presenters, e verifica a regra de dependência no CI ([ADR 0002](docs/adr/0002-clean-architecture-leve.md) e [ADR 0003](docs/adr/0003-verificacao-da-arquitetura-com-import-linter.md)).
+- **Amplia as APIs:**
+
+  | O que o enunciado pede | Como foi atendido |
+  | :--- | :--- |
+  | Abertura da OS com cliente, veículo, serviços e peças | `POST /ordens-servico`, que devolve o `id` e o `numero` da OS ([ADR 0004](docs/adr/0004-abertura-da-os-com-itens.md)) |
+  | Consulta do status da OS | `POST /acompanhamento` (cliente) e `GET /ordens-servico/{id}` (oficina), com a [correspondência dos status](#correspondência-dos-status) |
+  | Notificação externa de aprovação ou recusa do orçamento | `POST /webhooks/orcamento`, com chave de API e reenvio sem efeito duplicado ([ADR 0007](docs/adr/0007-webhook-de-decisao-do-orcamento.md)) |
+  | Listagem por prioridade, sem as encerradas | `GET /ordens-servico`, paginada ([ADR 0005](docs/adr/0005-listagem-priorizada-e-paginada.md)) |
+  | Atualização de status por e-mail | E-mail ao cliente quando o orçamento fica pronto, a execução começa, a manutenção termina ou a OS é cancelada ([ADR 0008](docs/adr/0008-notificacao-de-status-por-email.md)) |
+
+- **Executa no Kubernetes** com escala automática de 2 a 6 réplicas ([ADR 0012](docs/adr/0012-kubernetes-kustomize-e-hpa.md)).
+- **Provisiona a infraestrutura na AWS** com o Terraform ([ADR 0009](docs/adr/0009-infraestrutura-aws-learner-lab.md) e [ADR 0010](docs/adr/0010-terraform-state-e-execucao.md)).
+- **Automatiza a entrega** com o GitHub Actions ([ADR 0011](docs/adr/0011-entrega-continua-por-label.md)).
+
 ## Solução
 
-A aplicação é uma API REST com duas frentes:
+A aplicação é uma API REST com três entradas:
 
 | Frente | Quem usa | Acesso | O que oferece |
 | :--- | :--- | :--- | :--- |
 | **Frente da Loja** | Atendente, Mecânico e Gerente | Autenticado por JWT, com permissões por perfil (RBAC) | Cadastro de clientes, veículos, serviços, peças e usuários; abertura e acompanhamento das OS; diagnóstico, orçamento, execução e entrega; registro no balcão da aprovação ou rejeição dada pelo cliente; relatórios de tempo médio |
 | **Frente do Cliente** | Cliente da oficina | Público, identificado pelo número da OS junto com o CPF/CNPJ, com limite de requisições | Consulta do status da OS com a estimativa de entrega; aprovação ou rejeição do orçamento |
+| **Webhook** | Sistema externo | Chave de API no cabeçalho `X-API-Key` | Aprovação ou recusa do orçamento |
 
 O centro do sistema é a **máquina de estados da OS**. Cada transição é feita por um método do agregado `OrdemServico`, que bloqueia as transições inválidas e grava um registro no histórico de status:
 
@@ -35,23 +65,126 @@ stateDiagram-v2
 
 O Gerente também pode cancelar a OS de `RECEBIDA` até `EM_EXECUCAO`, informando o motivo.
 
+### Correspondência dos status
+
+O enunciado cita 6 status, e o sistema tem 9, para não perder a informação de peça pendente, de espera pela execução e de cancelamento ([ADR 0006](docs/adr/0006-status-na-consulta.md)):
+
+| Status do enunciado | Status do sistema |
+| :--- | :--- |
+| Recebida | `RECEBIDA` |
+| Diagnóstico | `EM_DIAGNOSTICO` |
+| Aguardando Aprovação | `AGUARDANDO_APROVACAO` |
+| Execução | `AGUARDANDO_PECA`, `AGUARDANDO_EXECUCAO`, `EM_EXECUCAO` |
+| Finalizada | `FINALIZADA` |
+| Entregue | `ENTREGUE` |
+| (não citado) | `CANCELADA` |
+
+### Orçamento, estoque e métricas
+
 Junto com a OS, o sistema cuida de:
 
 - **Orçamento:** soma dos serviços e das peças com os preços congelados no momento do orçamento, para que uma mudança no catálogo não altere uma OS já orçada.
 - **Estoque:** reserva das peças na conclusão do orçamento; registro das peças pendentes quando falta saldo; prioridade para a OS mais antiga quando o estoque é reposto; baixa no início da execução e estorno na rejeição ou no cancelamento. O saldo disponível nunca fica negativo.
 - **Métricas:** horários de abertura, início da execução e finalização, usados na estimativa de entrega e no relatório de tempo médio de execução.
 
-Os requisitos completos estão em [`docs/requisitos-funcionais.md`](docs/requisitos-funcionais.md) (RF-01 a RF-27) e [`docs/requisitos-nao-funcionais.md`](docs/requisitos-nao-funcionais.md) (RNF-01 a RNF-16).
+Os requisitos completos estão em [`docs/requisitos-funcionais.md`](docs/requisitos-funcionais.md) (RF-01 a RF-29) e [`docs/requisitos-nao-funcionais.md`](docs/requisitos-nao-funcionais.md) (RNF-01 a RNF-19).
 
 ## Arquitetura
 
-O sistema é um **monólito em camadas** (RNF-01) modelado com **Domain-Driven Design**. O domínio fica isolado em Python puro, sem framework web, ORM nem biblioteca de JWT (RNF-02). As quatro camadas (`domain`, `application`, `infrastructure` e `presentation`) estão descritas em [Estrutura de diretórios](#estrutura-de-diretórios).
+O sistema é um **monólito em camadas** (RNF-01) modelado com **Domain-Driven Design** e organizado em uma **Clean Architecture leve**. O domínio fica isolado em Python puro, sem framework web, ORM nem biblioteca de JWT (RNF-02). As quatro camadas (`domain`, `application`, `infrastructure` e `presentation`) estão descritas em [Estrutura de diretórios](#estrutura-de-diretórios).
 
 - **Regra de dependência:** as dependências apontam sempre para dentro, em direção ao domínio. O domínio não conhece as outras camadas, e os casos de uso dependem de interfaces (portas), não das implementações.
-- **Portas e adaptadores:** cada dependência externa (banco, token, hash de senha) é uma interface no domínio ou na aplicação, com a implementação em `infrastructure/`. Só o `presentation/container.py` conhece as implementações e as monta.
+- **Portas e adaptadores:** cada dependência externa (banco, token, hash de senha, e-mail) é uma interface no domínio ou na aplicação, com a implementação em `infrastructure/`. Só o `presentation/container.py` conhece as implementações e as monta.
+- **DTOs, controllers e presenters:** os casos de uso recebem e devolvem DTOs, nunca entidades. O controller converte a requisição, e o presenter converte o DTO na resposta HTTP.
 - **Agregados:** `OrdemServico`, com os itens, o orçamento e o histórico de status, e `EstoquePeca`, com as quantidades física e reservada de cada peça.
 - **Eventos de domínio:** quando a regra de um agregado precisa alterar o outro (por exemplo, a baixa do estoque ao iniciar a execução), o agregado emite um evento, e o Event Dispatcher síncrono chama o handler dentro da mesma transação.
 - **Transações:** cada operação crítica roda em uma única unidade de trabalho, com rollback completo em caso de falha (RNF-08).
+
+### Componentes
+
+```mermaid
+flowchart LR
+    Oficina[Interface web da oficina]
+    Cliente[Página do cliente]
+    Integrador[Sistema externo]
+    subgraph API[API SIAES - FastAPI]
+        Entrada[Routers, controllers e presenters]
+        UseCases[Casos de uso e DTOs]
+        Dominio[Domínio: OrdemServico, EstoquePeca e eventos]
+        Repos[Repositórios PostgreSQL]
+        Notificador[Notificador SMTP]
+    end
+    DB[(PostgreSQL 16)]
+    Mailpit[(Mailpit)]
+    Oficina -->|JWT| Entrada
+    Cliente -->|número da OS e CPF/CNPJ| Entrada
+    Integrador -->|X-API-Key| Entrada
+    Entrada --> UseCases
+    UseCases --> Dominio
+    UseCases -->|portas| Repos
+    Repos --> DB
+    Entrada -->|depois do commit| Notificador
+    Notificador -->|SMTP| Mailpit
+```
+
+O e-mail sai depois da confirmação da transação, e uma falha no envio não desfaz a mudança de status. O Mailpit recebe as mensagens sem entregá-las a ninguém.
+
+### Infraestrutura na AWS
+
+```mermaid
+flowchart TB
+    Usuario[Usuários e Postman]
+    subgraph AWS[AWS us-east-1]
+        subgraph VPC[VPC em 2 zonas de disponibilidade]
+            subgraph Publicas[Subnets públicas]
+                LB[Load Balancer]
+                subgraph EKS[Cluster EKS com 2 nós t3.medium]
+                    API[Pods da API: 2 a 6]
+                    HPA[HPA: CPU 60%, memória 80%]
+                    Job[Job de migration]
+                    MP[Mailpit]
+                end
+            end
+            subgraph Privadas[Subnets privadas]
+                RDS[(RDS PostgreSQL 16)]
+            end
+        end
+        ECR[(ECR: imagens)]
+        S3[(S3: state do Terraform)]
+    end
+    Usuario -->|HTTP| LB --> API
+    HPA -.->|escala| API
+    API --> RDS
+    Job --> RDS
+    API -->|SMTP| MP
+    ECR -->|imagem| EKS
+```
+
+O RDS só aceita conexões do cluster e não tem acesso público. Os recursos, as variáveis e o custo por hora estão em [`infra/README.md`](infra/README.md).
+
+### Fluxo de deploy
+
+```mermaid
+flowchart TB
+    PR[Pull Request] --> CI[ci.yml: lint, regra de dependência, testes, segurança, manifestos e imagem Docker]
+    PR -->|altera infra/| Plano[terraform.yml: fmt, validate e plan]
+    CI --> Merge[Revisão e merge na main]
+    Plano --> Merge
+    Merge -->|sem a label deploy| Fim[Nenhum deploy]
+    Merge -->|com a label deploy| Imagem
+    Manual[Disparo manual do CD na main] --> Imagem
+    subgraph CD[cd.yml]
+        Imagem[Imagem no ECR, com o SHA como tag] --> Secret[Secret a partir dos GitHub Secrets]
+        Secret --> Migration[Job de migration do banco]
+        Migration --> Apply[kubectl apply do overlay aws]
+        Apply --> Rollout[Rollout da API]
+        Rollout --> Saude[GET /health pelo Load Balancer]
+    end
+    Disparo[Disparo manual do Terraform na main] --> TF[terraform.yml: apply ou destroy]
+    TF --> Infra[VPC, EKS, RDS e ECR]
+```
+
+O CD, o `plan`, o `apply` e o `destroy` só executam com a variável `DEPLOY_HABILITADO=true` no environment `aws`, porque o ambiente fica ligado apenas durante as sessões do Learner Lab.
 
 A arquitetura está documentada nos quatro níveis do [modelo C4](docs/ddd/c4-model.md) (contexto, contêineres, componentes e diagrama de classes). As regras de onde colocar cada parte do código estão no [guia de desenvolvimento](docs/guia-de-desenvolvimento.md).
 
@@ -67,20 +200,24 @@ A arquitetura está documentada nos quatro níveis do [modelo C4](docs/ddd/c4-mo
 │   │   ├── repositories/         Portas (interfaces ABC) de persistência
 │   │   └── exceptions.py         Exceções de regra de negócio
 │   ├── application/          Orquestração dos casos de uso
+│   │   ├── dtos/                 DTOs de entrada e saída dos casos de uso
 │   │   ├── use_cases/            Um arquivo por caso de uso
-│   │   ├── ports/                Interfaces de serviços técnicos (token, hash de senha, unidade de trabalho)
+│   │   ├── ports/                Interfaces de serviços técnicos (token, hash de senha, e-mail, unidade de trabalho)
 │   │   ├── events/               Event Dispatcher síncrono em memória
 │   │   └── handlers/             Handlers que reagem aos eventos de domínio
 │   ├── infrastructure/       Detalhes técnicos (banco, bibliotecas externas)
 │   │   ├── config.py             Leitura e validação das variáveis de ambiente
 │   │   ├── database/             Engine, sessão, unidade de trabalho e modelos do SQLAlchemy
+│   │   ├── notificacoes/         Envio do e-mail de mudança de status (SMTP)
 │   │   ├── repositories/         Implementações das portas de repositório (PostgreSQL)
 │   │   └── security/             Implementações de JWT e hash de senha
 │   └── presentation/         Entrada HTTP
 │       ├── main.py               Criação do app FastAPI e registro dos routers
 │       ├── container.py          Montagem das dependências (único ponto que importa infrastructure)
+│       ├── controllers/          Conversão da requisição em DTO de entrada
+│       ├── presenters/           Conversão do DTO de saída na resposta HTTP
 │       ├── routers/              Rotas FastAPI, um arquivo por recurso
-│       ├── schemas/              DTOs de entrada e saída, um arquivo por recurso
+│       ├── schemas/              DTOs de entrada e saída da API, um arquivo por recurso
 │       ├── middlewares/          Validação do token, rate limiting, tratamento de erros e entrega da interface web
 │       └── web/                  Páginas da interface web (HTML, CSS e JavaScript)
 ├── migrations/               Migrations do Alembic
@@ -88,15 +225,22 @@ A arquitetura está documentada nos quatro níveis do [modelo C4](docs/ddd/c4-mo
 │   ├── unit/                 Testes sem banco e sem HTTP
 │   ├── integration/          Testes dos fluxos de ponta a ponta, com PostgreSQL
 │   └── desempenho/           Cenário do Locust (RNF-10)
+├── k8s/
+│   ├── base/                 Manifestos comuns aos ambientes
+│   └── overlays/             Ajustes do cluster local e da AWS
+├── infra/                    Terraform da AWS (VPC, EKS, RDS e ECR)
+│   └── bootstrap/            Bucket S3 do state
 ├── docs/
+│   ├── adr/                  Decisões de arquitetura
 │   ├── ddd/                  Event Storming, Linguagem Ubíqua e modelo C4
 │   ├── evidencias/           Cobertura de testes, teste de desempenho e escala do HPA
+│   ├── fase1/ e fase2/       Planejamento de cada fase
 │   ├── postman/              Collection da Fase 2 e ambientes local e AWS
 │   └── security/             Análise de vulnerabilidades e revisão de segredos
-├── .github/workflows/        Pipeline de CI
+├── .github/workflows/        Pipelines de CI, de Terraform e de CD
 ├── .env.example              Variáveis de ambiente, sem valores reais
 ├── Dockerfile                Imagem multi-stage da aplicação
-├── docker-compose.yml        Serviços app e db
+├── docker-compose.yml        Serviços app, migration, db e mailpit
 ├── docker-compose.testes.yml Publicação do banco em 127.0.0.1 para os testes de integração
 ├── alembic.ini               Configuração do Alembic
 ├── pyproject.toml            Dependências (uv) e configuração do pytest e do Ruff
@@ -113,16 +257,19 @@ O motivo de cada pasta e a regra de dependência entre as camadas estão no [gui
 | API | FastAPI e Uvicorn, com documentação OpenAPI (Swagger) em `/docs` |
 | Banco de dados | PostgreSQL 16 |
 | Acesso ao banco | SQLAlchemy 2.0 no modo assíncrono, com o driver asyncpg |
-| Migrations | Alembic, aplicado pelo serviço `migration` do Compose antes da subida da API |
+| Migrations | Alembic, aplicado antes da subida da API pelo serviço `migration` do Compose ou pelo Job `migration` do Kubernetes |
 | Configuração | pydantic-settings, com as variáveis lidas do ambiente (`.env`) |
 | Autenticação | JWT com PyJWT e senhas com hash bcrypt |
 | Rate limiting | SlowAPI, nas rotas públicas |
 | Dependências | uv, com `pyproject.toml` e lockfile `uv.lock` |
 | Testes | pytest, pytest-asyncio, pytest-cov e httpx |
-| Lint e formatação | Ruff |
+| Lint e regra de dependência | Ruff e import-linter |
 | Análise de vulnerabilidades | pip-audit (dependências), Bandit (código) e Trivy (imagem Docker) |
 | Teste de desempenho | Locust |
-| Execução | Docker (imagem multi-stage) e Docker Compose, com os serviços `app` e `db` |
+| E-mail | `smtplib`, com o Mailpit como servidor SMTP de demonstração |
+| Execução | Docker (imagem multi-stage), Docker Compose e Kubernetes com Kustomize |
+| Infraestrutura | Terraform, com EKS, RDS e ECR na AWS |
+| CI/CD | GitHub Actions |
 
 ## Banco de dados
 
@@ -132,20 +279,22 @@ O banco escolhido é o **PostgreSQL 16** (RNF-09), pelos seguintes motivos:
 2. **Integridade referencial.** Chaves estrangeiras e restrições de unicidade (como o documento do cliente e o e-mail do usuário) impedem que uma exclusão ou um dado duplicado corrompa o histórico de atendimentos e o estoque. A exclusão de clientes, veículos, serviços e peças é lógica, para preservar as OS antigas.
 3. **Consistência atômica.** A reserva, a baixa e o estorno de peças alteram ao mesmo tempo a OS e o estoque. As transações ACID garantem que essas alterações aconteçam juntas ou não aconteçam (RNF-08), e o controle de concorrência impede que duas OS reservem o mesmo saldo.
 
-O schema é versionado com o Alembic, em `migrations/`, e aplicado automaticamente, pelo serviço `migration` do Compose, antes da subida da API.
+O schema é versionado com o Alembic, em `migrations/`, e aplicado automaticamente, antes da subida da API, pelo serviço `migration` do Compose ou pelo Job `migration` do Kubernetes.
 
 ## Pré-requisitos
 
 | Para | Ferramenta |
 | :--- | :--- |
 | Executar a aplicação | [Docker](https://docs.docker.com/get-docker/) com o Docker Compose v2 (`docker compose`) |
-| Rodar os testes e desenvolver | Os itens acima e o [uv](https://docs.astral.sh/uv/) **0.8.22**, a versão exigida pelo `pyproject.toml`. O uv instala o Python 3.12 sozinho, se ele não estiver na máquina |
+| Executar no Kubernetes local | Docker Desktop com o Kubernetes no modo Kubeadm e o `kubectl` |
+| Criar o ambiente na AWS | Uma sessão do AWS Academy Learner Lab; pela linha de comando, também o Terraform 1.10 ou mais novo e a AWS CLI v2 |
+| Rodar os testes e desenvolver | Docker e o [uv](https://docs.astral.sh/uv/) **0.8.22**, a versão exigida pelo `pyproject.toml`. O uv instala o Python 3.12 sozinho, se ele não estiver na máquina |
 
 Com outra versão do uv instalada, troque para a 0.8.22 com `uv self update 0.8.22` ou use `uvx uv@0.8.22` no lugar de `uv` nos comandos abaixo.
 
-As portas `8000` (API) e, para os testes de integração, `5432` (PostgreSQL) precisam estar livres.
+As portas `8000` (API), `8025` e `1025` (Mailpit) e, para os testes de integração, `5432` (PostgreSQL) precisam estar livres.
 
-## Como executar
+## Execução local com Docker Compose
 
 **1. Crie o `.env` a partir do exemplo:**
 
@@ -194,9 +343,65 @@ docker compose down
 docker compose down -v
 ```
 
+## Execução no Kubernetes local
+
+Com o Kubernetes do Docker Desktop ligado e o `.env` preenchido como na seção anterior, na raiz do projeto. Os comandos funcionam no Git Bash, no WSL, no Linux e no macOS:
+
+```bash
+kubectl config use-context docker-desktop
+docker build -t siaes:local .
+
+# Secret criado a partir do .env, só com as chaves que a aplicação usa
+grep -E '^(POSTGRES_USER|POSTGRES_PASSWORD|JWT_SECRET_KEY|ADMIN_PASSWORD|WEBHOOK_API_KEY|SMTP_USUARIO|SMTP_SENHA|DEMO_ATENDENTE_PASSWORD|DEMO_MECANICO_PASSWORD)=' .env > segredos.env
+kubectl create namespace siaes --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n siaes create secret generic siaes-segredos --from-env-file=segredos.env
+rm segredos.env
+
+kubectl apply -k k8s/overlays/local
+kubectl -n siaes wait --for=condition=complete job/migration --timeout=300s
+kubectl -n siaes rollout status deployment/api --timeout=300s
+```
+
+A API responde em **http://localhost:8080**. O overlay local sobe também o PostgreSQL, o Mailpit e o metrics-server, que o HPA usa. Para remover tudo, inclusive os dados do banco, use `kubectl delete -k k8s/overlays/local`.
+
+O teste de escala com o Locust, a atualização depois de mudar o código e o acesso ao Mailpit estão em [`k8s/README.md`](k8s/README.md).
+
+## Deploy na AWS com Terraform e GitHub Actions
+
+O ambiente roda no AWS Academy Learner Lab e custa cerca de US$ 5,50 por dia ligado, por isso é criado para cada demonstração e destruído em seguida.
+
+**1. Crie o bucket do state**, uma única vez por conta do lab, como descrito em [`infra/bootstrap/README.md`](infra/bootstrap/README.md).
+
+**2. Configure o environment `aws`** do repositório no GitHub:
+
+| Tipo | Nome | Valor |
+| :--- | :--- | :--- |
+| Secrets | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` e `AWS_SESSION_TOKEN` | Credenciais do lab, que mudam a cada sessão |
+| Secrets | `POSTGRES_PASSWORD`, `JWT_SECRET_KEY`, `ADMIN_PASSWORD` e `WEBHOOK_API_KEY` | Os mesmos do `.env`, com valores próprios do ambiente |
+| Variáveis | `TF_STATE_BUCKET` | Nome do bucket do passo 1 |
+| Variáveis | `DEPLOY_HABILITADO` | `true` |
+| Variáveis | `URL_PUBLICA` | Endereço do Load Balancer, que só existe depois do primeiro deploy |
+
+**3. Crie a infraestrutura** em **Actions → Terraform → Run workflow**, com a ação `apply`. Leva de 15 a 20 minutos.
+
+**4. Implante a aplicação:** mescle na `main` um PR com a label `deploy`, ou use **Actions → CD → Run workflow**.
+
+**5. Descubra o endereço da API**, com as credenciais do lab exportadas no terminal:
+
+```bash
+aws eks update-kubeconfig --region us-east-1 --name siaes-eks
+kubectl -n siaes get service api
+```
+
+O endereço está na coluna `EXTERNAL-IP`. Grave-o com `http://` na variável `URL_PUBLICA` e rode o CD de novo, para o link do e-mail ao cliente ficar correto.
+
+**6. Destrua o ambiente ao terminar**, em **Actions → Terraform → Run workflow**, com a ação `destroy`.
+
+Para usar o Terraform pela linha de comando, siga o [`infra/README.md`](infra/README.md), que traz também os recursos, as variáveis e o roteiro de `destroy`.
+
 ## Interface web
 
-Com a aplicação no ar, a interface fica no próprio endereço da API:
+Com a aplicação no ar, a interface fica no próprio endereço da API. Os endereços abaixo são os do Docker Compose:
 
 | Endereço | Quem usa | O que oferece |
 | :--- | :--- | :--- |
@@ -207,7 +412,7 @@ O detalhe de cada OS traz o link de acompanhamento do cliente (`/cliente/#numero
 
 ## Swagger e autenticação
 
-A documentação interativa da API (OpenAPI/Swagger) fica em **http://localhost:8000/docs**.
+A documentação interativa da API (OpenAPI/Swagger) fica em `/docs`: **http://localhost:8000/docs** no Docker Compose e **http://localhost:8080/docs** no Kubernetes local.
 
 As rotas da Frente da Loja exigem um token JWT. Para usá-las pelo Swagger:
 
@@ -304,7 +509,7 @@ uv sync
 uv run pytest tests/unit
 ```
 
-**Testes de integração**, com o `.env` preenchido como na seção [Como executar](#como-executar). Eles usam um banco separado, `<POSTGRES_DB>_test`, recriado a cada execução, sem tocar nos dados da aplicação:
+**Testes de integração**, com o `.env` preenchido como na seção [Execução local com Docker Compose](#execução-local-com-docker-compose). Eles usam um banco separado, `<POSTGRES_DB>_test`, recriado a cada execução, sem tocar nos dados da aplicação:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.testes.yml up -d db
@@ -328,7 +533,7 @@ uv run ruff check src tests migrations
 uv run ruff format --check src tests migrations
 ```
 
-O CI (`.github/workflows/ci.yml`) roda tudo isso em cada Pull Request, com um PostgreSQL 16, e também o Bandit e o pip-audit (RNF-07).
+O CI (`.github/workflows/ci.yml`) roda tudo isso em cada Pull Request, com um PostgreSQL 16, e também a regra de dependência entre as camadas (import-linter), o Bandit e o pip-audit (RNF-07), a renderização dos manifestos Kubernetes e a construção da imagem Docker.
 
 ## Desempenho
 
@@ -341,12 +546,19 @@ uv run locust -f tests/desempenho/locustfile.py --headless --host http://localho
 
 O comando sai com código 1 se o p95 passar de 500 ms ou houver erro. O cenário, o resultado (p95 de 62 ms) e o relatório do Locust estão em [`docs/evidencias/desempenho.md`](docs/evidencias/desempenho.md).
 
+## Limitações
+
+- **Limite de requisições por pod.** As rotas públicas aceitam 10 requisições por minuto por IP, mas cada pod tem o próprio contador em memória. Com o HPA entre 2 e 6 réplicas, o limite efetivo fica entre 20 e 60 por minuto. Um contador compartilhado exigiria um Redis ([ADR 0012](docs/adr/0012-kubernetes-kustomize-e-hpa.md)).
+- **Ambiente AWS sem TLS.** A API é exposta em HTTP, sem domínio próprio, porque o Learner Lab não permite a role que o Ingress com TLS exige. As senhas, os tokens e a chave do webhook trafegam sem criptografia: use valores só de demonstração e troque-os depois ([ADR 0009](docs/adr/0009-infraestrutura-aws-learner-lab.md)).
+- **E-mails de demonstração.** O Mailpit recebe as mensagens, mas não as entrega ao cliente. Uma falha no envio vai para o log, sem nova tentativa ([ADR 0008](docs/adr/0008-notificacao-de-status-por-email.md)).
+
 ## Documentação
 
 - [Requisitos funcionais](docs/requisitos-funcionais.md) e [não funcionais](docs/requisitos-nao-funcionais.md)
 - [Event Storming (board no Miro e PDF)](docs/ddd/event-storming.md)
 - [Linguagem ubíqua](docs/ddd/linguagem-ubiqua.md)
 - [Modelo C4](docs/ddd/c4-model.md)
-- [Guia de desenvolvimento](docs/guia-de-desenvolvimento.md)
-- Evidências de qualidade: [cobertura de testes](docs/evidencias/cobertura.md), [desempenho](docs/evidencias/desempenho.md) e [escala do HPA](docs/evidencias/escala-hpa.md)
+- [Guia de desenvolvimento](docs/guia-de-desenvolvimento.md) e [decisões de arquitetura (ADRs)](docs/adr/README.md)
+- [Planejamento da Fase 2](docs/fase2/BLUEPRINT-FASE-2.md)
+- Evidências de qualidade: [cobertura de testes](docs/evidencias/cobertura.md), [desempenho](docs/evidencias/desempenho.md), [escala do HPA](docs/evidencias/escala-hpa.md) e [ensaio completo na AWS](docs/evidencias/aws.md)
 - Segurança: [análise de vulnerabilidades](docs/security/analise-de-vulnerabilidades.md) e [revisão de segredos](docs/security/revisao-de-segredos.md)
