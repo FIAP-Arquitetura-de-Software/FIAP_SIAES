@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-22 — PR da issue #213 (evidências do primeiro deploy na AWS)
+
+**O que mudou:** `docs/evidencias/aws.md` e o relatório `desempenho/relatorio-locust-aws.html` registram o ensaio completo na AWS: `apply` pelo `terraform.yml`, deploy pelo `cd.yml`, chamadas pelo endereço do Service, escala do HPA de 2 para 6 réplicas com o Locust e destroy. A linha "Evidência de qualidade" da seção 8.1 do guia lista o novo arquivo, e o `README` do bootstrap ganhou a seção "No AWS Academy Learner Lab".
+
+**Motivo:** cumprir a issue #213 e o RNF-17 a RNF-19. O bootstrap do ADR 0010 falha no Learner Lab, porque a política da organização nega `s3:GetBucketObjectLockConfiguration` e o `terraform apply` não termina; o bucket passa a ser configurado pela AWS CLI, com os mesmos itens. A decisão do ADR (state remoto no S3 com versionamento e criptografia) não muda, só o jeito de criar o bucket nesse ambiente.
+
 ## 2026-12-16 — PR #260 (entrega contínua no EKS)
 
 **O que mudou:** a seção 7 do guia ganhou a regra da label `deploy`, e a seção 8.1 a decisão "CD (GitHub Actions)", documentando o workflow `.github/workflows/cd.yml`: disparo por PR mesclado com a label ou manual só na `main`, trava `DEPLOY_HABILITADO`, imagem no ECR, Secret, migration antes do rollout e conferência do `/health`. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md).
