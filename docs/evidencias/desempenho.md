@@ -29,22 +29,36 @@ As rotas públicas de acompanhamento ficam **fora do cenário**: o limite de 10 
 
 ## Resultado
 
-Medição sobre a aplicação do commit `f76907d` (`main` no `f8edaf1` mais o PR desta atualização), em 03/11/2026, com os dados de demonstração (`SEED_DEMO=true`):
+Medição sobre o commit `e4aac7f` da `main`, em 22/12/2026, com os dados de demonstração (`SEED_DEMO=true`) e o banco recriado a cada medição. Foram duas medições do mesmo código, e as duas cumprem o RNF-10:
 
-| Métrica | Valor |
-| :--- | ---: |
-| Requisições | 582 (9,6 por segundo) |
-| Erros | 0 |
-| Mediana | 20 ms |
-| **p95** | **62 ms** |
-| p99 | 210 ms |
-| Máximo | 227 ms (um login, que calcula o bcrypt) |
+| Métrica | 1ª medição | 2ª medição |
+| :--- | ---: | ---: |
+| Requisições | 536 (9,4 por segundo) | 540 (9,2 por segundo) |
+| Erros | 0 | 0 |
+| Mediana | 52 ms | 50 ms |
+| **p95** | **150 ms** | **290 ms** |
+| p99 | 310 ms | 840 ms |
+| Máximo | 385 ms | 1.049 ms |
 
-A rota mais lenta é a listagem de OS (p95 de 82 ms). O relatório completo está em [desempenho/relatorio-locust.html](desempenho/relatorio-locust.html). O p95 ficou 8 vezes abaixo do limite.
+O relatório completo da 2ª medição, a mais lenta, está em [desempenho/relatorio-locust.html](desempenho/relatorio-locust.html). Fora o login, que calcula o bcrypt, as rotas mais lentas são a listagem de OS (p95 de 150 e 220 ms) e a listagem filtrada por status (140 e 690 ms).
 
-## Limitação
+### Comparação com a Fase 1
+
+A medição de 03/11/2026, sobre o commit `f76907d`, tinha dado p95 de 62 ms. Para saber se a diferença vinha do código, o mesmo commit foi medido de novo em 22/12/2026, no mesmo computador e logo depois das duas medições acima:
+
+| Commit | Data da medição | Mediana | p95 | p95 da listagem de OS |
+| :--- | :--- | ---: | ---: | ---: |
+| `f76907d` (Fase 1) | 03/11/2026 | 20 ms | 62 ms | 82 ms |
+| `f76907d` (Fase 1) | 22/12/2026 | 80 ms | 300 ms | 350 ms |
+| `e4aac7f` (Fase 2) | 22/12/2026 | 52 e 50 ms | 150 e 290 ms | 150 e 220 ms |
+
+Nas mesmas condições, o código da Fase 2 não ficou mais lento que o da Fase 1. A diferença para os 62 ms vem do ambiente da medição, e não do código.
+
+## Limitações
 
 A abertura de OS é a única escrita medida. As operações que bloqueiam a OS e o estoque (`FinalizarOrcamento`, `ReporPeca` e `CancelarOS`, com `SELECT ... FOR UPDATE` e a repetição em impasse) ficam fora do cenário, e o p95 acima não diz nada sobre elas. O RNF-10 está medido para a leitura e a abertura de OS.
+
+O resultado varia com a carga do computador: as duas medições do mesmo código deram p95 de 150 e de 290 ms. Durante elas, o cluster Kubernetes local estava ligado, sem carga.
 
 ## Como reproduzir
 

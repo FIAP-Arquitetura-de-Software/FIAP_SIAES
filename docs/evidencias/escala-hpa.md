@@ -64,6 +64,22 @@ Os critérios de aceite da issue #203 foram cumpridos: a subida de 2 para mais r
 
 O Locust saiu com código 1, porque o p95 passou dos 500 ms do RNF-10. Esse teste não mede o RNF-10: a carga foi escolhida para saturar a CPU e disparar o HPA, e com 6 réplicas a CPU continuou acima da meta. As rotas mais lentas foram a listagem de OS (p95 de 2.700 ms) e a listagem filtrada (2.800 ms). Na medição de 02/12, anterior à paginação do #239, a listagem devolvia todas as OS, e cada abertura de OS do cenário aumentava a lista que as próximas listagens devolviam. O login (p95 de 8.100 ms) concentra os 50 cálculos de bcrypt na entrada dos usuários. O relatório completo está em [desempenho/relatorio-locust-hpa.html](desempenho/relatorio-locust-hpa.html).
 
+## Comparação com a AWS
+
+O mesmo teste, com 50 usuários por 5 minutos, foi repetido no EKS em 22/12/2026. Os dados estão em [aws.md](aws.md#carga-e-escala-do-hpa):
+
+| Item | Cluster local (02/12/2026) | EKS (22/12/2026) |
+| :--- | :--- | :--- |
+| Commit | `ec1cbdc` | `e4aac7f` |
+| Nós | 1 | 2 `t3.medium` |
+| Réplicas | 2 → 4 → 6 → 3 → 2 | 2 → 4 → 6 → 3 → 2 |
+| CPU média com 6 réplicas | 67% | 59% a 64% |
+| Requisições | 7.990 (26,8 por segundo) | 9.439 (28,8 por segundo) |
+| Erros | 0 | 0 |
+| p95 | 2.500 ms | 1.300 ms |
+
+O teste local não foi repetido na Fase 6: o HPA e o Deployment da API são os mesmos nos dois commits. Os tempos de resposta não são comparáveis entre as colunas, porque entre os dois commits a listagem de OS passou a ser paginada e a carga do EKS veio pela internet.
+
 ## Limitações
 
 - O cluster tem um nó só, o próprio computador, então as réplicas novas dividem a mesma CPU física. O teste mostra que o HPA reage à métrica, e não que mais réplicas aumentam a capacidade; isso só se mede no EKS, com mais nós.

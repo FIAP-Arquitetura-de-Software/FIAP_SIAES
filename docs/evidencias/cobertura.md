@@ -4,15 +4,17 @@ A cobertura dos módulos críticos precisa ser de pelo menos **80%** em `src/dom
 
 ## Resultado
 
-Medição feita em 03/11/2026 sobre o commit `a5ca784` (`main` no `f8edaf1` mais o PR desta atualização), com PostgreSQL 16 no ar:
+Medição feita em 22/12/2026 sobre o commit `e4aac7f` da `main`, com PostgreSQL 16 no ar:
 
 | Pasta | Arquivos | Instruções | Não cobertas | Cobertura |
 | :--- | ---: | ---: | ---: | ---: |
-| `src/domain` | 43 | 1210 | 0 | **100%** |
-| `src/application` | 66 | 1185 | 0 | **100%** |
-| **Total** | 109 | 2395 | 0 | **100%** |
+| `src/domain` | 48 | 1292 | 0 | **100%** |
+| `src/application` | 80 | 1536 | 0 | **100%** |
+| **Total** | 128 | 2828 | 0 | **100%** |
 
-1872 testes passando (1249 unitários e 623 de integração), com a meta de 80% atingida (`--cov-fail-under=80`). O relatório completo, arquivo por arquivo, está em [cobertura.txt](cobertura.txt).
+2003 testes passando (1340 unitários e 663 de integração), com a meta de 80% atingida (`--cov-fail-under=80`). O relatório completo, arquivo por arquivo, está em [cobertura.txt](cobertura.txt).
+
+Os testes rodaram em seis partes simultâneas, com as medições reunidas por `coverage combine`. A [execução do CI](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/actions/runs/50955943439) do mesmo commit, em uma parte só, deu os mesmos números: 2003 testes, 2828 instruções e 100%.
 
 ## Como reproduzir
 
