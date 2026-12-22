@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-16 — PR #260 (entrega contínua no EKS)
+
+**O que mudou:** a seção 7 do guia ganhou a regra da label `deploy`, e a seção 8.1 a decisão "CD (GitHub Actions)", documentando o workflow `.github/workflows/cd.yml`: disparo por PR mesclado com a label ou manual só na `main`, trava `DEPLOY_HABILITADO`, imagem no ECR, Secret, migration antes do rollout e conferência do `/health`. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md).
+
+**Motivo:** cumprir o ADR 0011 e a issue #212. O deploy depende de uma escolha explícita (label ou disparo manual) porque o Learner Lab tem créditos e sessões limitados, e só a `main` é implantada para que o cluster não receba código sem revisão.
+
 ## 2026-12-16 — PR #261, da issue #240 (autoatribuição do mecânico no caso de uso)
 
 **O que mudou:** a decisão "Atribuição do mecânico (RF-16)" da seção 8.1 do guia registra que o caso de uso `AtribuirMecanico` resolve o `mecanico_id` omitido, com o perfil lido no cadastro do responsável. Antes, o controller resolvia o campo com o perfil do token.
