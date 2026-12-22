@@ -17,4 +17,9 @@ terraform init
 terraform apply -var="bucket_name=siaes-tfstate-<sua-conta>"
 ```
 
-3. Use o `bucket_name` retornado na configuração do backend em `infra/backend.tf` (ou via `-backend-config="bucket=..."`).
+3. Informe o `bucket_name` retornado na inicialização de `infra/`, sem gravá-lo em arquivo versionado:
+
+```bash
+cd ../
+terraform init -backend-config="bucket=<bucket_name>"
+```

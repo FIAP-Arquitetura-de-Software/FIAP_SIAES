@@ -7,7 +7,9 @@ from application.use_cases.aprovar_orcamento import AprovarOrcamento
 from application.use_cases.consultar_os_publica import ConsultarOSPublica
 from application.use_cases.rejeitar_orcamento import RejeitarOrcamento
 from presentation.container import (
+    AvisoAoCliente,
     obter_aprovar_orcamento,
+    obter_aviso_ao_cliente,
     obter_consultar_os_publica,
     obter_rejeitar_orcamento,
 )
@@ -16,6 +18,7 @@ from presentation.controllers.acompanhamento_publico import (
     consultar_os_controller,
     rejeitar_orcamento_controller,
 )
+from presentation.documentacao_openapi import TABELA_CORRESPONDENCIA_STATUS
 from presentation.middlewares.rate_limit import limite_publico
 from presentation.schemas.acompanhamento_publico import (
     AcompanhamentoResponse,
@@ -29,6 +32,13 @@ router = APIRouter(prefix="/acompanhamento", tags=["Acompanhamento público"])
 
 @router.post(
     "",
+    # O FastAPI ignora a docstring quando há `description=`; o texto da rota fica só aqui.
+    description=(
+        "Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).\n\n"
+        "O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.\n\n"
+        "Correspondência dos status (ADR 0006):\n\n"
+        f"{TABELA_CORRESPONDENCIA_STATUS}"
+    ),
     responses={
         status.HTTP_404_NOT_FOUND: {
             "model": ErroResponse,
@@ -46,10 +56,6 @@ async def consultar_os(
     dados: ConsultaPublicaRequest,
     consultar: Annotated[ConsultarOSPublica, Depends(obter_consultar_os_publica)],
 ) -> AcompanhamentoResponse:
-    """Status, serviços, peças pendentes, valor total e estimativa de entrega da OS (RF-25).
-
-    O CPF/CNPJ vai no corpo, e não na URL, para não ficar nos logs de acesso.
-    """
     return await consultar_os_controller(dados, datetime.now(UTC), consultar)
 
 
@@ -103,7 +109,8 @@ async def rejeitar_orcamento(
     request: Request,
     dados: ConsultaPublicaRequest,
     rejeitar: Annotated[RejeitarOrcamento, Depends(obter_rejeitar_orcamento, scope="function")],
+    aviso: Annotated[AvisoAoCliente, Depends(obter_aviso_ao_cliente)],
 ) -> AcompanhamentoResponse:
     """O cliente rejeita o orçamento: a OS passa a `CANCELADA` e as peças reservadas voltam ao
     estoque (RF-26, RF-18). Identifica-se como na consulta, pelo número e pelo CPF/CNPJ."""
-    return await rejeitar_orcamento_controller(dados, datetime.now(UTC), rejeitar)
+    return await rejeitar_orcamento_controller(dados, datetime.now(UTC), rejeitar, aviso)

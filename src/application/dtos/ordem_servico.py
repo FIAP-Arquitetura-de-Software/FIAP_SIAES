@@ -7,6 +7,7 @@ from domain.entities.cliente import Cliente
 from domain.entities.ordem_servico import OrdemServico
 from domain.entities.usuario import Usuario
 from domain.entities.veiculo import Veiculo
+from domain.events.status_os_alterado_event import StatusOSAlteradoEvent
 from domain.value_objects.documento import Documento
 from domain.value_objects.placa import Placa
 from domain.value_objects.status_os import StatusOS
@@ -22,6 +23,8 @@ class CriteriosDaListagem:
     mecanico_id: UUID | None = None
     abertura_de: datetime | None = None
     abertura_ate: datetime | None = None
+    limit: int = 50
+    offset: int = 0
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,8 @@ class OrdemServicoDTO:
     atendente_id: UUID
     mecanico_id: UUID | None
     data_abertura: datetime
+    servicos: tuple["ItemServicoDTO", ...] = ()
+    pecas: tuple["ItemPecaDTO", ...] = ()
 
     @classmethod
     def de_entidade(cls, os: OrdemServico) -> "OrdemServicoDTO":
@@ -48,6 +53,8 @@ class OrdemServicoDTO:
             atendente_id=os.atendente_id,
             mecanico_id=os.mecanico_id,
             data_abertura=os.data_abertura,
+            servicos=_servicos_da_os(os),
+            pecas=_pecas_da_os(os),
         )
 
 
@@ -105,6 +112,16 @@ class ResumoDaOrdemServico:
             data_abertura=os.data_abertura,
             valor_total=os.orcamento.total.valor if os.orcamento else None,
         )
+
+
+@dataclass(frozen=True)
+class ListagemDeOrdensServico:
+    """Página da listagem de OS com o total da consulta (RF-14, ADR 0005)."""
+
+    itens: tuple[ResumoDaOrdemServico, ...]
+    total: int
+    limit: int
+    offset: int
 
 
 @dataclass(frozen=True)
@@ -217,6 +234,22 @@ class DetalheDaOrdemServico:
                 for r in os.historico
             ),
         )
+
+
+@dataclass(frozen=True)
+class ResultadoComNotificacoes[T]:
+    """Resultado de um caso de uso que muda o status da OS, com os avisos ao cliente.
+
+    A rota agenda os avisos depois que a unidade de trabalho confirma a transação, porque uma
+    transição desfeita não pode enviar e-mail (RF-29, ADR 0008).
+    """
+
+    resultado: T
+    notificacoes: tuple[StatusOSAlteradoEvent, ...]
+
+    @classmethod
+    def da_os(cls, os: OrdemServico, resultado: T) -> "ResultadoComNotificacoes[T]":
+        return cls(resultado, tuple(os.collect_eventos_de_notificacao()))
 
 
 def _servicos_da_os(os: OrdemServico) -> tuple[ItemServicoDTO, ...]:
