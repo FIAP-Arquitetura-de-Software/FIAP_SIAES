@@ -41,7 +41,7 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
 | 17 | Como Mecânico, repor 3 unidades da peça (2 atendem a OS mais antiga da demonstração) | A OS vai a Aguardando execução |
 | 18 | Iniciar a execução e concluir a manutenção | Em execução e depois Finalizada; a OS sai do quadro "Em andamento" |
 | 19 | Como Atendente, escolher Finalizada no quadro, abrir a OS e entregar o veículo | A OS aparece no filtro Finalizada e, depois da entrega, no filtro Entregue |
-| 20 | Como Gerente, abrir uma OS para um cliente e um veículo já cadastrados, atribuir o mecânico, incluir uma peça com saldo e concluir o orçamento | O cliente e o veículo são reconhecidos; a peça fica reservada |
+| 20 | Como Gerente, abrir uma OS para um cliente e um veículo já cadastrados, atribuir o mecânico, incluir uma peça com saldo e concluir o orçamento | O cliente e o veículo são reconhecidos, sem os campos de cadastro na tela; a peça fica reservada |
 | 21 | Cancelar essa OS com `<` no motivo e, em seguida, registrar a rejeição no balcão | O motivo é recusado com a mensagem da API; a rejeição cancela a OS e devolve a reserva ao saldo |
 | 22 | Como Gerente, abrir "Relatório" e "Usuários" | Tempos médios por mês e os 3 usuários |
 | 23 | Com 375 px de largura, abrir o quadro, "Nova OS", "Peças e estoque" e o detalhe de uma OS | Sem rolagem horizontal |
@@ -58,9 +58,22 @@ Os passos usam as OS geradas no passo 6. "Quadro sem filtros" significa formulá
 | 27 | Com a rede lenta, clicar em "Próxima", clicar em "Sair" antes da resposta, esperar a resposta e entrar como Mecânico | Quadro sem filtros |
 | 28 | Ir à página 2, abrir "Serviços" e voltar ao quadro, sem sair | O quadro continua na página 2 |
 
+## Abertura da OS com serviços e peças (RF-13, ADR 0004)
+
+| # | Passo | Resultado esperado |
+| :-- | :-- | :-- |
+| 29 | Como Atendente, abrir "Nova OS", incluir dois serviços e duas peças e remover um dos serviços | Só itens ativos na escolha; o item incluído sai da escolha e aparece na lista, com a quantidade nas peças; o removido volta à escolha |
+| 30 | Escolher uma peça com a quantidade 0 e clicar em "Incluir" | O navegador recusa a quantidade e a peça não entra na lista |
+| 31 | Escolher um serviço sem clicar em "Incluir" e clicar em "Abrir OS" | Aviso de item escolhido e não incluído; a OS não é aberta |
+| 32 | Com um serviço na lista, excluí-lo do catálogo como Gerente, em outra aba, e clicar em "Abrir OS" | Mensagem da API com o nome do item; a OS não é aberta e a lista continua na tela |
+| 33 | Remover o item recusado e abrir a OS | A OS nasce em Recebida com os serviços e as peças escolhidos, sem reserva e sem orçamento |
+| 34 | Abrir uma OS sem nenhum item | A OS nasce em Recebida, sem serviços nem peças |
+| 35 | Com 375 px de largura, incluir todos os serviços e todas as peças | "Nenhum outro item disponível no catálogo." e tela sem rolagem horizontal |
+
 ## Execuções
 
 | Data | Commit | Ambiente | Resultado |
 | :-- | :-- | :-- | :-- |
 | 16/12/2026 | `6b48981` | Docker Compose em banco vazio, com 182 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 23 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
 | 16/12/2026 | `ae54914` | Docker Compose em banco vazio, com 101 OS em andamento, no navegador integrado do Claude (Chromium) | Passos 24 a 28 aprovados; os passos 1 a 23 não foram repetidos. Os cliques, o preenchimento e as alterações do token foram feitos por script na página, e a rede lenta do passo 27, por atraso da resposta no script |
+| 22/12/2026 | Issue #224 | Uvicorn local e PostgreSQL 16 em banco vazio, com os dados de demonstração, no navegador integrado do Claude (Chromium) | Passos 29 a 35 aprovados, e também o 14 e o 15. Os demais não foram repetidos. Os cliques e o preenchimento foram feitos por script na página, e a exclusão do passo 32, por chamada à API |

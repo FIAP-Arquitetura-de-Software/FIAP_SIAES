@@ -336,6 +336,14 @@ function cartaoDosItens(contexto) {
   );
 }
 
+export function descreverServico(servico) {
+  return `${servico.nome} · ${moeda(servico.valor_base)}`;
+}
+
+export function descreverPeca(peca) {
+  return `${peca.nome} · ${moeda(peca.preco_unitario)} · saldo ${peca.saldo_disponivel}`;
+}
+
 function formularioDeServico(contexto) {
   const formulario = el(
     "form",
@@ -357,7 +365,7 @@ function formularioDeServico(contexto) {
       formulario,
       disponiveis.length
         ? [
-            campoDeSelecao("Incluir serviço", "servico_id", disponiveis.map((s) => [s.id, `${s.nome} · ${moeda(s.valor_base)}`])),
+            campoDeSelecao("Incluir serviço", "servico_id", disponiveis.map((s) => [s.id, descreverServico(s)])),
             el("button", { type: "submit" }, "Incluir"),
           ]
         : el("p", { classe: "suave" }, "Todos os serviços do catálogo já estão na OS."),
@@ -395,7 +403,7 @@ function formularioDePeca(contexto) {
             campoDeSelecao(
               "Incluir peça",
               "peca_id",
-              disponiveis.map((p) => [p.id, `${p.nome} · ${moeda(p.preco_unitario)} · saldo ${p.saldo_disponivel}`]),
+              disponiveis.map((p) => [p.id, descreverPeca(p)]),
             ),
             campo("Quantidade", { name: "quantidade", type: "number", min: 1, step: 1, value: 1, required: true }),
             el("button", { type: "submit" }, "Incluir"),
