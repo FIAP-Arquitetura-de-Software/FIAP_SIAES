@@ -39,6 +39,11 @@
   box-sizing: border-box;
 }
 
+/* Sem o !important, o display de regras como a do fieldset anula o atributo hidden. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background: var(--fundo);
