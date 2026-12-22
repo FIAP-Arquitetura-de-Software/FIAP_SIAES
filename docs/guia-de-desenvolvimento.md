@@ -141,7 +141,7 @@ Toda dependência externa segue o mesmo padrão:
 | Cenário de desempenho | `tests/desempenho/` | `locustfile.py` | cenário do Locust (RNF-10) |
 | Migration do banco | `migrations/versions/` (raiz do projeto) | gerado pelo Alembic | `<revisão>_cria_tabela_cliente.py` |
 | Relatório de segurança | `docs/security/` | — | relatório da análise de vulnerabilidades (RNF-07) |
-| Evidência de qualidade | `docs/evidencias/` | assunto medido | `cobertura.md` e `cobertura.txt` (RNF-14), relatório do teste de desempenho (RNF-10), `roteiro-interface-web.md` (roteiro manual das telas) |
+| Evidência de qualidade | `docs/evidencias/` | assunto medido | `cobertura.md` e `cobertura.txt` (RNF-14), relatório do teste de desempenho (RNF-10), `aws.md` (ensaio completo na AWS, RNF-17 a RNF-19), `roteiro-interface-web.md` (roteiro manual das telas) |
 | Workflow de CI | `.github/workflows/` (raiz do projeto) | nome do pipeline | `ci.yml` |
 | Manifesto Kubernetes comum aos ambientes | `k8s/base/` (raiz do projeto) | tipo do recurso e componente | `deployment-api.yaml`, `job-migration.yaml` (RNF-17, ADR 0012) |
 | Overlay Kubernetes de um ambiente | `k8s/overlays/<ambiente>/` (raiz do projeto) | `kustomization.yaml` e um arquivo por recurso próprio do ambiente | `local/postgres.yaml` (ADR 0012) |
