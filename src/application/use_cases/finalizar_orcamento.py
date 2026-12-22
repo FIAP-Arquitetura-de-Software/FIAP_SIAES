@@ -48,4 +48,7 @@ class FinalizarOrcamento:
         )
         await self._ordens.salvar(os)
         await self._eventos.despachar(os.collect_domain_events())
-        return ResultadoComNotificacoes.da_os(os, OSItensDTO.de_entidade(os))
+        # O `ReservaPecasHandler` relê a OS e grava a reserva em outra instância: as quantidades
+        # vêm da OS relida (RF-18), e os avisos ao cliente continuam na original (RF-29).
+        relida = await self._ordens.buscar_por_id(os_id)
+        return ResultadoComNotificacoes.da_os(os, OSItensDTO.de_entidade(relida))
