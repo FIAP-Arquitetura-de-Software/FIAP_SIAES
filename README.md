@@ -308,7 +308,7 @@ Sem o banco no ar, os testes de integração são pulados, e `uv run pytest` rod
 uv run pytest --cov --cov-report=term-missing --cov-fail-under=80
 ```
 
-A medição salva (100% em `domain/` e em `application/`) está em [`docs/evidencias/cobertura.md`](docs/evidencias/cobertura.md).
+A medição salva (100% em `domain/` e em `application/`) está em [`docs/evidencias/cobertura.md`](docs/evidencias/cobertura.md), e as execuções do CI e do CD, em [`docs/evidencias/ci-cd.md`](docs/evidencias/ci-cd.md).
 
 **Lint e formatação:**
 
@@ -328,7 +328,7 @@ set -a; . ./.env; set +a
 uv run locust -f tests/desempenho/locustfile.py --headless --host http://localhost:8000 --users 10 --spawn-rate 5 --run-time 60s
 ```
 
-O comando sai com código 1 se o p95 passar de 500 ms ou houver erro. O cenário, o resultado (p95 de 62 ms) e o relatório do Locust estão em [`docs/evidencias/desempenho.md`](docs/evidencias/desempenho.md).
+O comando sai com código 1 se o p95 passar de 500 ms ou houver erro. O cenário, o resultado (p95 de 150 e 290 ms em duas medições) e o relatório do Locust estão em [`docs/evidencias/desempenho.md`](docs/evidencias/desempenho.md).
 
 ## Documentação
 
