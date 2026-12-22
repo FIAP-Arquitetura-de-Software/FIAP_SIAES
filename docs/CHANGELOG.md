@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-22 — PR da issue #216 (collection Postman)
+
+**O que mudou:** nova pasta `docs/postman/`, com a collection da demonstração da Fase 2 e os ambientes `local` e `aws`, registrada na seção 3 do guia e em `docs/estrutura-de-pastas.md`.
+
+**Motivo:** cumprir a tarefa F6-03 do [blueprint da Fase 2](fase2/BLUEPRINT-FASE-2.md), que define a collection e a pasta.
+
 ## 2026-12-16 — PR #260 (entrega contínua no EKS)
 
 **O que mudou:** a seção 7 do guia ganhou a regra da label `deploy`, e a seção 8.1 a decisão "CD (GitHub Actions)", documentando o workflow `.github/workflows/cd.yml`: disparo por PR mesclado com a label ou manual só na `main`, trava `DEPLOY_HABILITADO`, imagem no ECR, Secret, migration antes do rollout e conferência do `/health`. Detalhes em [ADR 0011](adr/0011-entrega-continua-por-label.md).

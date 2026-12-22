@@ -1,0 +1,607 @@
+{
+  "info": {
+    "name": "SIAES - Fase 2",
+    "description": "Fluxo da demonstração da Fase 2. Escolha o ambiente `SIAES - local` ou `SIAES - AWS`, preencha `senha_gerente` e `webhook_api_key` e execute as pastas na ordem. A collection funciona com o banco vazio e pode ser repetida: cada execução abre uma OS nova.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Login",
+      "item": [
+        {
+          "name": "Verificar a saúde da API",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/health",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Confere se a API e o banco estão no ar.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login do Gerente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "pm.environment.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/auth/login",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Guarda o token na variável `token`, usada pelas demais requisições (RF-01). A senha é a do `ADMIN_PASSWORD` do ambiente.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email_gerente}}\",\n  \"senha\": \"{{senha_gerente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Preparação do catálogo",
+      "description": "Cria o que a demonstração usa. Rodar uma vez por banco basta para guardar os ids.",
+      "item": [
+        {
+          "name": "Cadastrar serviço",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 422: já cadastrado em uma execução anterior; a listagem seguinte encontra o registro.",
+                  "pm.test('Responde 201 ou 422', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/servicos",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "servicos"
+              ]
+            },
+            "description": "Serviço usado na abertura da OS (RF-10).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"PM-REVISAO\",\n  \"nome\": \"Revisão dos freios (Postman)\",\n  \"descricao\": \"Revisão do sistema de freios\",\n  \"valor_base\": \"180.00\",\n  \"tempo_estimado_minutos\": 90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Localizar serviço",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "const servico = pm.response.json().find((s) => s.codigo === 'PM-REVISAO');",
+                  "pm.test('O serviço está no catálogo', () => pm.expect(servico).to.be.an('object'));",
+                  "pm.collectionVariables.set('servico_id', servico.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/servicos",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "servicos"
+              ]
+            },
+            "description": "Guarda o id do serviço em `servico_id`."
+          },
+          "response": []
+        },
+        {
+          "name": "Cadastrar peça",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 422: já cadastrado em uma execução anterior; a listagem seguinte encontra o registro.",
+                  "pm.test('Responde 201 ou 422', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/pecas",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "pecas"
+              ]
+            },
+            "description": "Peça usada na abertura da OS, com saldo em estoque (RF-12).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_referencia\": \"PM-PASTILHA\",\n  \"nome\": \"Pastilha de freio (Postman)\",\n  \"preco_unitario\": \"160.00\",\n  \"prazo_reposicao_dias\": 3,\n  \"quantidade_fisica_inicial\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Localizar peça",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "const peca = pm.response.json().find((p) => p.codigo_referencia === 'PM-PASTILHA');",
+                  "pm.test('A peça está no catálogo', () => pm.expect(peca).to.be.an('object'));",
+                  "pm.collectionVariables.set('peca_id', peca.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/pecas",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "pecas"
+              ]
+            },
+            "description": "Guarda o id da peça em `peca_id`."
+          },
+          "response": []
+        },
+        {
+          "name": "Cadastrar mecânico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 422: já cadastrado em uma execução anterior; a listagem seguinte encontra o registro.",
+                  "pm.test('Responde 201 ou 422', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/usuarios",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "description": "Mecânico que recebe a OS (RF-03). A senha é aleatória e descartada, porque quem atribui a OS é o Gerente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Mecânico Postman\",\n  \"email\": \"mecanico.postman@oficina.com\",\n  \"senha\": \"{{$randomPassword}}\",\n  \"perfil\": \"MECANICO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Localizar mecânico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "const mecanico = pm.response.json().find((u) => u.email === 'mecanico.postman@oficina.com');",
+                  "pm.test('O mecânico está cadastrado', () => pm.expect(mecanico).to.be.an('object'));",
+                  "pm.collectionVariables.set('mecanico_id', mecanico.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/usuarios",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "description": "Guarda o id do mecânico em `mecanico_id`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Demonstração",
+      "item": [
+        {
+          "name": "1. Abrir OS com itens",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.expect(pm.response).to.have.status(201));",
+                  "const os = pm.response.json();",
+                  "pm.test('A OS está em RECEBIDA', () => pm.expect(pm.response.json().status).to.equal('RECEBIDA'));",
+                  "pm.test('A OS traz o serviço e a peça', () => {",
+                  "  pm.expect(os.servicos).to.have.lengthOf(1);",
+                  "  pm.expect(os.pecas).to.have.lengthOf(1);",
+                  "});",
+                  "pm.collectionVariables.set('os_id', os.id);",
+                  "pm.collectionVariables.set('numero_os', os.numero);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/ordens-servico",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "ordens-servico"
+              ]
+            },
+            "description": "Abre a OS com cliente, veículo, serviço e peça na mesma requisição (RF-13, ADR 0004). O cliente e o veículo são cadastrados na primeira execução e reaproveitados nas seguintes. Guarda `os_id` e `numero_os`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documento\": \"{{documento_cliente}}\",\n  \"placa\": \"FIA2P26\",\n  \"cliente\": {\n    \"nome\": \"Cliente Postman\",\n    \"email\": \"cliente.postman@exemplo.com\",\n    \"telefone\": \"(11) 98765-4321\"\n  },\n  \"veiculo\": {\n    \"marca\": \"Fiat\",\n    \"modelo\": \"Argo\",\n    \"ano\": 2021\n  },\n  \"servicos\": [\n    {\n      \"servico_id\": \"{{servico_id}}\"\n    }\n  ],\n  \"pecas\": [\n    {\n      \"peca_id\": \"{{peca_id}}\",\n      \"quantidade\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Listar OS por prioridade",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "const PRIORIDADE = ['EM_EXECUCAO', 'AGUARDANDO_EXECUCAO', 'AGUARDANDO_PECA', 'AGUARDANDO_APROVACAO', 'EM_DIAGNOSTICO', 'RECEBIDA'];",
+                  "const posicoes = pm.response.json().itens.map((os) => PRIORIDADE.indexOf(os.status));",
+                  "pm.test('Só há OS em andamento, em ordem de prioridade', () => {",
+                  "  pm.expect(posicoes).to.not.be.empty;",
+                  "  pm.expect(posicoes).to.not.include(-1);",
+                  "  pm.expect(posicoes).to.eql([...posicoes].sort((a, b) => a - b));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/ordens-servico?limit=50&offset=0",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "ordens-servico"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "OS em andamento, da mais para a menos prioritária e, no mesmo status, da mais antiga para a mais nova (RF-14, ADR 0005)."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Atribuir mecânico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "pm.test('A OS está em EM_DIAGNOSTICO', () => pm.expect(pm.response.json().status).to.equal('EM_DIAGNOSTICO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/ordens-servico/{{os_id}}/mecanico",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "ordens-servico",
+                "{{os_id}}",
+                "mecanico"
+              ]
+            },
+            "description": "Inicia o diagnóstico, etapa obrigatória antes do orçamento (RF-16).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mecanico_id\": \"{{mecanico_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Concluir orçamento",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "pm.test('A OS está em AGUARDANDO_APROVACAO', () => pm.expect(pm.response.json().status).to.equal('AGUARDANDO_APROVACAO'));",
+                  "pm.test('O total soma o serviço e a peça', () => pm.expect(pm.response.json().orcamento.total).to.equal('340.00'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/ordens-servico/{{os_id}}/orcamento",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "ordens-servico",
+                "{{os_id}}",
+                "orcamento"
+              ]
+            },
+            "description": "Congela os valores, reserva as peças e envia o e-mail ao cliente (RF-17, RF-18, RF-29)."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Aprovar orçamento pelo webhook",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "// AGUARDANDO_PECA: o estoque da peça acabou depois de muitas execuções.",
+                  "pm.test('A OS está em AGUARDANDO_EXECUCAO ou AGUARDANDO_PECA', () => pm.expect(pm.response.json().status).to.be.oneOf(['AGUARDANDO_EXECUCAO', 'AGUARDANDO_PECA']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{webhook_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{url}}/webhooks/orcamento",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "webhooks",
+                "orcamento"
+              ]
+            },
+            "description": "Um sistema externo informa a decisão do cliente, com a chave no cabeçalho `X-API-Key` e sem JWT (RF-28, ADR 0007). Para demonstrar a recusa, troque `APROVADO` por `RECUSADO`. Repetir a requisição devolve a mesma resposta, sem efeito novo.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_notificacao\": \"postman-{{numero_os}}\",\n  \"numero_os\": \"{{numero_os}}\",\n  \"decisao\": \"APROVADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Consultar OS como cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect(pm.response).to.have.status(200));",
+                  "pm.test('É a OS do fluxo', () => pm.expect(pm.response.json().numero).to.equal(pm.collectionVariables.get('numero_os')));",
+                  "pm.test('A OS está em AGUARDANDO_EXECUCAO ou AGUARDANDO_PECA', () => pm.expect(pm.response.json().status).to.be.oneOf(['AGUARDANDO_EXECUCAO', 'AGUARDANDO_PECA']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{url}}/acompanhamento",
+              "host": [
+                "{{url}}"
+              ],
+              "path": [
+                "acompanhamento"
+              ]
+            },
+            "description": "Consulta pública pelo número da OS e pelo CPF do titular, sem login (RF-25). Limite de 10 requisições por minuto por IP (RNF-05).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"{{numero_os}}\",\n  \"documento\": \"{{documento_cliente}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "documento_cliente",
+      "value": "168.995.350-09"
+    },
+    {
+      "key": "servico_id",
+      "value": ""
+    },
+    {
+      "key": "peca_id",
+      "value": ""
+    },
+    {
+      "key": "mecanico_id",
+      "value": ""
+    },
+    {
+      "key": "os_id",
+      "value": ""
+    },
+    {
+      "key": "numero_os",
+      "value": ""
+    }
+  ]
+}

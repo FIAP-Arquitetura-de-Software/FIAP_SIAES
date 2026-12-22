@@ -91,6 +91,7 @@ A arquitetura está documentada nos quatro níveis do [modelo C4](docs/ddd/c4-mo
 ├── docs/
 │   ├── ddd/                  Event Storming, Linguagem Ubíqua e modelo C4
 │   ├── evidencias/           Cobertura de testes, teste de desempenho e escala do HPA
+│   ├── postman/              Collection da Fase 2 e ambientes local e AWS
 │   └── security/             Análise de vulnerabilidades e revisão de segredos
 ├── .github/workflows/        Pipeline de CI
 ├── .env.example              Variáveis de ambiente, sem valores reais
@@ -219,6 +220,16 @@ As rotas da Frente da Loja exigem um token JWT. Para usá-las pelo Swagger:
 4. As próximas chamadas do Swagger levam o token. Ele vale por 24 horas (`JWT_EXPIRATION_HOURS`).
 
 Sem token, as rotas protegidas respondem `401`; com um perfil sem permissão para a rota, `403`.
+
+## Collection Postman
+
+A pasta [`docs/postman/`](docs/postman/) traz as chamadas da demonstração da Fase 2: login, abertura da OS com itens, listagem por prioridade, conclusão do orçamento, aprovação pelo webhook e consulta pública.
+
+1. No Postman, importe a [collection](docs/postman/siaes-fase-2.postman_collection.json) e o ambiente [local](docs/postman/local.postman_environment.json) ou [AWS](docs/postman/aws.postman_environment.json), e selecione o ambiente.
+2. Preencha no ambiente a `senha_gerente` (valor de `ADMIN_PASSWORD`) e a `webhook_api_key` (valor de `WEBHOOK_API_KEY`). A `url` local é a do Docker Compose; no Kubernetes local, use `http://localhost:8080`, e na AWS, o endereço do LoadBalancer. O `token` é preenchido pelo login.
+3. Execute as pastas na ordem, uma requisição por vez ou com **Run collection**. O banco pode estar vazio, porque a pasta "Preparação do catálogo" cadastra o serviço, a peça e o mecânico, e a execução pode ser repetida.
+
+Não versione um ambiente exportado depois de preenchido: ele leva a senha, a chave e o token (RNF-06).
 
 ## Usuários de demonstração
 
