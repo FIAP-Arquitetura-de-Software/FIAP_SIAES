@@ -16,6 +16,12 @@ Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recente
 
 **Motivo:** cumprir a tarefa F8-01 do blueprint da Fase 2. O ADR 0005 mudou o contrato da listagem e deixou a forma de apresentar as páginas e as encerradas para esta issue.
 
+## 2026-12-15 — PR #258 (workflow do Terraform)
+
+**O que mudou:** a seção 8.1 do guia ganhou a decisão "Terraform (GitHub Actions)", documentando o workflow `.github/workflows/terraform.yml`: validação e `plan` em PR, `apply` e `destroy` manuais só na `main`, trava `DEPLOY_HABILITADO` no environment `aws` e remoção do Service `api` antes do `destroy`. Detalhes em [ADR 0010](adr/0010-terraform-state-e-execucao.md).
+
+**Motivo:** cumprir o ADR 0010 e a issue #210. `apply` e `destroy` ficam restritos à `main` porque o state é compartilhado, e o `destroy` apaga o Service antes porque o LoadBalancer criado pelo Kubernetes não está no state e travaria a exclusão da VPC (ADR 0009).
+
 ## 2026-12-14 — PR da issue #204 (bootstrap do state do Terraform)
 
 **O que mudou:** nova pasta `infra/`, com `infra/bootstrap/`, que cria o bucket S3 do state com state local. A tabela da seção 3 do guia ganhou as linhas de `infra/` e de `infra/bootstrap/`, e `docs/estrutura-de-pastas.md` registra as pastas. Detalhes em [ADR 0010](adr/0010-terraform-state-e-execucao.md).
