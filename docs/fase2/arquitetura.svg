@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="'Segoe UI', Arial, sans-serif">
+<title>Arquitetura do SIAES na AWS</title>
+<defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#16202c"/></marker></defs>
+<rect width="1600" height="1000" fill="#ffffff"/>
+<text x="30" y="46" font-size="26" font-weight="700" fill="#16202c">SIAES: arquitetura na AWS</text>
+<text x="30" y="72" font-size="15" fill="#46525f">Tech Challenge, Fase 2. Região us-east-1, AWS Academy Learner Lab</text>
+<rect x="300" y="95" width="1270" height="700" rx="10" fill="#f7f8fa" stroke="#16202c" stroke-width="2"/>
+<text x="314" y="119" font-size="16" font-weight="600" fill="#16202c">AWS Cloud</text>
+<rect x="320" y="135" width="915" height="640" rx="10" fill="#faf7fd" stroke="#6b3fa0" stroke-width="2"/>
+<text x="334" y="159" font-size="16" font-weight="600" fill="#6b3fa0">VPC 10.0.0.0/16, com Internet Gateway</text>
+<rect x="345" y="172" width="870" height="388" rx="10" fill="#f4faf0" stroke="#3f7d20" stroke-width="2"/>
+<text x="359" y="196" font-size="16" font-weight="600" fill="#3f7d20">Subnets públicas (us-east-1a e us-east-1b)</text>
+<rect x="545" y="208" width="650" height="337" rx="10" fill="#fff8f2" stroke="#b85410" stroke-width="2"/>
+<text x="559" y="232" font-size="16" font-weight="600" fill="#b85410">Amazon EKS: cluster siaes-eks, 2 nós t3.medium</text>
+<rect x="345" y="590" width="870" height="165" rx="10" fill="#f1f5fd" stroke="#2f5fc4" stroke-width="2"/>
+<text x="359" y="740" font-size="16" font-weight="600" fill="#2f5fc4">Subnets privadas (us-east-1a e us-east-1b), sem rota para a internet</text>
+<rect x="30" y="205" width="205" height="64" rx="8" fill="#ffffff" stroke="#46525f" stroke-width="2"/>
+<rect x="30" y="213" width="6" height="48" fill="#46525f"/>
+<text x="48" y="232.5" font-size="16" font-weight="600" fill="#16202c">Oficina</text>
+<text x="48" y="251.5" font-size="13.5" fill="#46525f">Navegador, com JWT</text>
+<rect x="30" y="305" width="205" height="64" rx="8" fill="#ffffff" stroke="#46525f" stroke-width="2"/>
+<rect x="30" y="313" width="6" height="48" fill="#46525f"/>
+<text x="48" y="332.5" font-size="16" font-weight="600" fill="#16202c">Cliente</text>
+<text x="48" y="351.5" font-size="13.5" fill="#46525f">Nº da OS e CPF/CNPJ</text>
+<rect x="30" y="405" width="205" height="64" rx="8" fill="#ffffff" stroke="#46525f" stroke-width="2"/>
+<rect x="30" y="413" width="6" height="48" fill="#46525f"/>
+<text x="48" y="432.5" font-size="16" font-weight="600" fill="#16202c">Sistema externo</text>
+<text x="48" y="451.5" font-size="13.5" fill="#46525f">Webhook, X-API-Key</text>
+<path d="M235 237 H262 V437 H235" fill="none" stroke="#16202c" stroke-width="2"/>
+<path d="M235 337 H365" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<rect x="365" y="297" width="150" height="80" rx="8" fill="#ffffff" stroke="#6b3fa0" stroke-width="2"/>
+<rect x="365" y="305" width="6" height="64" fill="#6b3fa0"/>
+<text x="383" y="332.5" font-size="16" font-weight="600" fill="#16202c">Load Balancer</text>
+<text x="383" y="351.5" font-size="13.5" fill="#46525f">HTTP, porta 80</text>
+<path d="M515 337 H575" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<rect x="575" y="290" width="260" height="95" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="575" y="298" width="6" height="79" fill="#b85410"/>
+<text x="593" y="323.5" font-size="16" font-weight="600" fill="#16202c">API SIAES</text>
+<text x="593" y="342.5" font-size="13.5" fill="#46525f">FastAPI, 2 a 6 pods</text>
+<text x="593" y="361.5" font-size="13.5" fill="#46525f">Service LoadBalancer</text>
+<rect x="900" y="246" width="275" height="64" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="900" y="254" width="6" height="48" fill="#b85410"/>
+<text x="918" y="273.5" font-size="16" font-weight="600" fill="#16202c">HPA</text>
+<text x="918" y="292.5" font-size="13.5" fill="#46525f">CPU 60%, memória 80%</text>
+<path d="M900 278 H867 V312 H835" fill="none" stroke="#16202c" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ponta)"/>
+<text x="843" y="270" font-size="13" fill="#16202c" text-anchor="start">escala</text>
+<rect x="900" y="345" width="275" height="64" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="900" y="353" width="6" height="48" fill="#b85410"/>
+<text x="918" y="372.5" font-size="16" font-weight="600" fill="#16202c">Mailpit</text>
+<text x="918" y="391.5" font-size="13.5" fill="#46525f">E-mails de demonstração</text>
+<path d="M835 377 H900" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="849" y="370" font-size="13" fill="#16202c" text-anchor="start">SMTP</text>
+<rect x="660" y="450" width="205" height="64" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="660" y="458" width="6" height="48" fill="#b85410"/>
+<text x="678" y="477.5" font-size="16" font-weight="600" fill="#16202c">ConfigMap e Secret</text>
+<text x="678" y="496.5" font-size="13.5" fill="#46525f">Configuração e segredos</text>
+<rect x="900" y="450" width="275" height="64" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="900" y="458" width="6" height="48" fill="#b85410"/>
+<text x="918" y="477.5" font-size="16" font-weight="600" fill="#16202c">Job de migration</text>
+<text x="918" y="496.5" font-size="13.5" fill="#46525f">alembic upgrade head</text>
+<rect x="575" y="630" width="290" height="80" rx="8" fill="#ffffff" stroke="#2f5fc4" stroke-width="2"/>
+<rect x="575" y="638" width="6" height="64" fill="#2f5fc4"/>
+<text x="593" y="656" font-size="16" font-weight="600" fill="#16202c">Amazon RDS</text>
+<text x="593" y="675" font-size="13.5" fill="#46525f">PostgreSQL 16, db.t3.micro</text>
+<text x="593" y="694" font-size="13.5" fill="#46525f">Acesso só a partir do cluster</text>
+<path d="M615 385 V630" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="607" y="580" font-size="13" fill="#16202c" text-anchor="end">SQL, 5432</text>
+<path d="M1037 514 V670 H865" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<rect x="1290" y="250" width="255" height="70" rx="8" fill="#ffffff" stroke="#b85410" stroke-width="2"/>
+<rect x="1290" y="258" width="6" height="54" fill="#b85410"/>
+<text x="1308" y="280.5" font-size="16" font-weight="600" fill="#16202c">Amazon ECR</text>
+<text x="1308" y="299.5" font-size="13.5" fill="#46525f">Imagens, com o SHA como tag</text>
+<path d="M1290 272 H1195" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="1262" y="264" font-size="13" fill="#16202c" text-anchor="middle">imagem</text>
+<rect x="1290" y="430" width="255" height="70" rx="8" fill="#ffffff" stroke="#3f7d20" stroke-width="2"/>
+<rect x="1290" y="438" width="6" height="54" fill="#3f7d20"/>
+<text x="1308" y="460.5" font-size="16" font-weight="600" fill="#16202c">Amazon S3</text>
+<text x="1308" y="479.5" font-size="13.5" fill="#46525f">State do Terraform</text>
+<rect x="300" y="848" width="1270" height="136" rx="10" fill="#ffffff" stroke="#24292f" stroke-width="2"/>
+<text x="314" y="872" font-size="16" font-weight="600" fill="#24292f">GitHub Actions</text>
+<rect x="325" y="884" width="320" height="82" rx="8" fill="#ffffff" stroke="#24292f" stroke-width="2"/>
+<rect x="325" y="892" width="6" height="66" fill="#24292f"/>
+<text x="343" y="911" font-size="16" font-weight="600" fill="#16202c">ci.yml</text>
+<text x="343" y="930" font-size="13.5" fill="#46525f">Lint, testes, segurança,</text>
+<text x="343" y="949" font-size="13.5" fill="#46525f">manifestos e imagem Docker</text>
+<rect x="705" y="884" width="320" height="82" rx="8" fill="#ffffff" stroke="#24292f" stroke-width="2"/>
+<rect x="705" y="892" width="6" height="66" fill="#24292f"/>
+<text x="723" y="911" font-size="16" font-weight="600" fill="#16202c">cd.yml</text>
+<text x="723" y="930" font-size="13.5" fill="#46525f">PR mesclado com a label deploy</text>
+<text x="723" y="949" font-size="13.5" fill="#46525f">ou disparo manual na main</text>
+<rect x="1225" y="884" width="320" height="82" rx="8" fill="#ffffff" stroke="#24292f" stroke-width="2"/>
+<rect x="1225" y="892" width="6" height="66" fill="#24292f"/>
+<text x="1243" y="911" font-size="16" font-weight="600" fill="#16202c">terraform.yml</text>
+<text x="1243" y="930" font-size="13.5" fill="#46525f">plan no PR; apply e destroy</text>
+<text x="1243" y="949" font-size="13.5" fill="#46525f">por disparo manual na main</text>
+<path d="M1025 925 H1080 V826 H1262 V305 H1290" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<path d="M1262 425 H1195" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="1088" y="818" font-size="13" fill="#16202c" text-anchor="start">publica a imagem e implanta</text>
+<path d="M1320 884 V795" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="1328" y="828" font-size="13" fill="#16202c" text-anchor="start">cria e destrói</text>
+<path d="M1480 884 V500" fill="none" stroke="#16202c" stroke-width="2" marker-end="url(#ponta)"/>
+<text x="1472" y="640" font-size="13" fill="#16202c" text-anchor="end">state</text>
+</svg>
