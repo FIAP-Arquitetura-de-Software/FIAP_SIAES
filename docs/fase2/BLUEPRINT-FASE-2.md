@@ -558,28 +558,48 @@ Sem responsáveis nominais; o grupo distribui as issues ao criá-las.
 
 ## 9. Checklist final de entrega
 
+Estado em 23/12/2026, sobre o commit `e4aac7f` da `main`. O item marcado está na `main` e foi conferido; o item em aberto traz o motivo. O que está em um PR ainda não mesclado conta como pendente.
+
 **Código e arquitetura**
-- [ ] Clean Architecture leve aplicada; nenhum caso de uso devolvendo entidade; import-linter passando
-- [ ] Suíte da Fase 1 e testes novos verdes; cobertura ≥ 80% em `domain` e `application`
+- [x] Clean Architecture leve aplicada; nenhum caso de uso devolvendo entidade; import-linter passando
+  - Os 4 contratos do import-linter passam. Dos 54 casos de uso, só `LocalizarOSDoTitular` devolve entidade: é o serviço interno que a seção 5.4 do guia prevê como exceção.
+- [x] Suíte da Fase 1 e testes novos verdes; cobertura ≥ 80% em `domain` e `application`
+  - 2003 testes e 100% de cobertura na [execução do CI](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/actions/runs/50955943439).
 
 **APIs**
-- [ ] Abertura de OS com cliente, veículo, serviços e peças devolvendo `id` e `numero`
-- [ ] Consulta de status documentada com a correspondência dos status
-- [ ] Webhook de aprovação e recusa autenticado e idempotente
-- [ ] Listagem por prioridade, antigas primeiro, sem encerradas, paginada
-- [ ] E-mail de mudança de status visível no Mailpit
+- [x] Abertura de OS com cliente, veículo, serviços e peças devolvendo `id` e `numero`
+  - Entregue na [issue #191](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/191).
+- [x] Consulta de status documentada com a correspondência dos status
+  - Tabela na descrição das duas rotas no Swagger ([issue #193](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/193)). A do README vem com o [PR #266](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/266).
+- [x] Webhook de aprovação e recusa autenticado e idempotente
+  - Entregue na [issue #195](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/195).
+- [x] Listagem por prioridade, antigas primeiro, sem encerradas, paginada
+  - Entregue na [issue #192](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/192).
+- [x] E-mail de mudança de status visível no Mailpit
+  - Entregue na [issue #197](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/197). Conferido no Docker Compose em 23/12/2026, com o e-mail do orçamento aguardando aprovação.
 - [ ] Interface web com a listagem nova e a abertura com itens
+  - **Pendente:** a listagem está na `main` ([issue #223](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/223)); a abertura com itens espera a revisão do [PR #264](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/264). Falta também o roteiro manual ([issue #225](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/225)).
 
 **Infraestrutura**
-- [ ] Dockerfile e docker-compose com migration separada e Mailpit
-- [ ] `/k8s` com Deployments, Services, ConfigMaps, Secrets (modelo), HPA e Job de migration
-- [ ] `/infra` com VPC, EKS, RDS e ECR e o `infra/README.md`
-- [ ] Pipelines: CI, Terraform e CD com deploy do banco e dos manifestos
+- [x] Dockerfile e docker-compose com migration separada e Mailpit
+  - Issues [#199](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/199) e [#200](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/200).
+- [x] `/k8s` com Deployments, Services, ConfigMaps, Secrets (modelo), HPA e Job de migration
+  - Os overlays `local` e `aws` renderizam. A escala do HPA no cluster local está em [escala-hpa.md](../evidencias/escala-hpa.md).
+- [x] `/infra` com VPC, EKS, RDS e ECR e o `infra/README.md`
+  - Ambiente criado pelo Terraform em 22/12/2026 ([execução do apply](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/actions/runs/50961589352)).
+- [x] Pipelines: CI, Terraform e CD com deploy do banco e dos manifestos
+  - Primeiro deploy no EKS em 22/12/2026 ([execução do CD](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/actions/runs/50964647624)), por disparo manual. Falta exercitar o disparo pela label `deploy`, previsto no roteiro do vídeo ([issue #220](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/220)). As evidências do ensaio esperam a revisão do [PR #263](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/263).
 
 **Documentação e portal**
 - [ ] README com solução, desenho (componentes, infraestrutura e fluxo de deploy) e instruções local, K8s e Terraform
+  - **Pendente:** espera a revisão do [PR #266](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/266). O desenho em imagem está no [PR #268](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/268).
 - [ ] Collection Postman e link do Swagger
+  - **Pendente:** a collection espera a revisão do [PR #265](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/265), e o link do Swagger no README, a do [PR #266](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/pull/266).
 - [ ] Vídeo de até 15 min publicado e linkado
-- [ ] Repositório compartilhado com `soat-architecture`
+  - **Pendente:** previsto para 11/01 a 16/01/2027, depois do roteiro (issues [#220](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/220) e [#221](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/221)).
+- [x] Repositório compartilhado com `soat-architecture`
+  - Acesso de leitura por o repositório ser público, sem convite, por decisão do grupo na [issue #178](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/178). Se ele ficar privado, o acesso se perde; a [issue #222](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/222) confere o acesso antes da entrega.
 - [ ] PDF do portal com o link do repositório, o desenho e o link do vídeo
+  - **Pendente:** depende do vídeo ([issue #222](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/222)). Submissão até 19/01/2027.
 - [ ] Ambiente AWS destruído após a gravação
+  - **Pendente:** depende da gravação ([issue #221](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/issues/221)). O ambiente do ensaio de 22/12/2026 foi destruído ([execução do destroy](https://github.com/FIAP-Arquitetura-de-Software/FIAP_SIAES/actions/runs/50978203558)).
