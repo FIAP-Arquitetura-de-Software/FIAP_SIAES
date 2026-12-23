@@ -1,17 +1,132 @@
-// Abertura da OS no balcão (RF-13): cliente e veículo novos são cadastrados junto com a OS.
+// Abertura da OS no balcão (RF-13): cliente e veículo novos são cadastrados junto com a OS, que já
+// pode nascer com os serviços e as peças pedidos pelo cliente (ADR 0004).
 //
 // A tela consulta o cadastro ao sair dos campos de documento e placa só para mostrar os campos
 // que faltam; quem decide se o cliente e o veículo existem é a rota de abertura.
 
 import { chamarApi, consultaComFiltros } from "/comum/api.js";
-import { apenasDigitos, aviso, campo, el, executarComAviso, lerFormulario, trocarConteudo } from "/comum/dom.js";
+import {
+  apenasDigitos,
+  aviso,
+  campo,
+  campoDeSelecao,
+  el,
+  executarComAviso,
+  lerFormulario,
+  trocarConteudo,
+} from "/comum/dom.js";
+import { descreverPeca, descreverServico } from "/oficina/detalhe_os.js";
 
 function normalizarPlaca(placa) {
   return (placa ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+// Os campos ficam sem `name` para não entrarem na leitura do formulário da OS.
+function seletorDeItens({ legenda, rotulo, catalogo, descrever, comQuantidade = false }) {
+  const escolhidos = [];
+  const areaDaEscolha = el("div");
+  const areaDosEscolhidos = el("div");
+
+  const incluir = () => {
+    const entradas = [...areaDaEscolha.querySelectorAll("select, input")];
+    if (!entradas.every((entrada) => entrada.reportValidity())) return;
+    const [selecao, quantidade] = entradas;
+    const item = catalogo.find((i) => i.id === selecao.value);
+    if (!item) return selecao.focus();
+    escolhidos.push({ item, quantidade: Number(quantidade?.value) });
+    atualizar();
+  };
+
+  const remover = (escolhido) => {
+    escolhidos.splice(escolhidos.indexOf(escolhido), 1);
+    atualizar();
+  };
+
+  const linhaDoEscolhido = (escolhido) =>
+    el(
+      "tr",
+      {},
+      el("td", {}, descrever(escolhido.item)),
+      comQuantidade && el("td", { classe: "numero" }, escolhido.quantidade),
+      el(
+        "td",
+        { classe: "numero" },
+        el(
+          "button",
+          {
+            type: "button",
+            classe: "discreto perigo",
+            "aria-label": `Remover ${escolhido.item.nome}`,
+            onclick: () => remover(escolhido),
+          },
+          "Remover",
+        ),
+      ),
+    );
+
+  const desenhar = () => {
+    const disponiveis = catalogo.filter((item) => !escolhidos.some((e) => e.item === item));
+    trocarConteudo(
+      areaDaEscolha,
+      disponiveis.length
+        ? el(
+            "div",
+            { classe: "linha" },
+            campoDeSelecao(rotulo, null, [["", "Escolha..."], ...disponiveis.map((item) => [item.id, descrever(item)])]),
+            comQuantidade && campo("Quantidade", { type: "number", min: 1, step: 1, value: 1, required: true }),
+            el("button", { type: "button", onclick: incluir }, "Incluir"),
+          )
+        : el("p", { classe: "suave" }, "Nenhum outro item disponível no catálogo."),
+    );
+    trocarConteudo(
+      areaDosEscolhidos,
+      escolhidos.length > 0 &&
+        el(
+          "div",
+          { classe: "tabela-rolavel" },
+          el(
+            "table",
+            {},
+            el("thead", {}, el("tr", {}, el("th", {}, "Item"), comQuantidade && el("th", { classe: "numero" }, "Qtd."), el("th", {}))),
+            el("tbody", {}, escolhidos.map(linhaDoEscolhido)),
+          ),
+        ),
+    );
+  };
+
+  // O botão clicado sai da tela; o foco volta à escolha para quem usa o teclado.
+  const atualizar = () => {
+    desenhar();
+    (areaDaEscolha.querySelector("select") ?? areaDosEscolhidos.querySelector("button"))?.focus();
+  };
+
+  desenhar();
+  return {
+    elemento: el("fieldset", {}, el("legend", {}, legenda), areaDaEscolha, areaDosEscolhidos),
+    escolhidos,
+    temEscolhaNaoIncluida: () => Boolean(areaDaEscolha.querySelector("select")?.value),
+  };
+}
+
 export async function mostrarNovaOS(alvo) {
-  const clientes = await chamarApi("GET", "/clientes");
+  const [clientes, catalogoDeServicos, catalogoDePecas] = await Promise.all([
+    chamarApi("GET", "/clientes"),
+    chamarApi("GET", "/servicos"),
+    chamarApi("GET", "/pecas"),
+  ]);
+  const servicos = seletorDeItens({
+    legenda: "Serviços (opcional)",
+    rotulo: "Serviço",
+    catalogo: catalogoDeServicos,
+    descrever: descreverServico,
+  });
+  const pecas = seletorDeItens({
+    legenda: "Peças (opcional)",
+    rotulo: "Peça",
+    catalogo: catalogoDePecas,
+    descrever: descreverPeca,
+    comQuantidade: true,
+  });
   const areaDoAviso = el("div");
   const situacaoDoCliente = el("p", { classe: "suave" });
   const situacaoDoVeiculo = el("p", { classe: "suave" });
@@ -79,8 +194,17 @@ export async function mostrarNovaOS(alvo) {
     {
       onsubmit: async (evento) => {
         evento.preventDefault();
+        if (servicos.temEscolhaNaoIncluida() || pecas.temEscolhaNaoIncluida()) {
+          trocarConteudo(areaDoAviso, aviso("Há um item escolhido que não foi incluído. Clique em Incluir ou desfaça a escolha."));
+          return;
+        }
         const dados = lerFormulario(formulario);
-        const corpo = { documento: dados.documento, placa: normalizarPlaca(dados.placa) };
+        const corpo = {
+          documento: dados.documento,
+          placa: normalizarPlaca(dados.placa),
+          servicos: servicos.escolhidos.map(({ item }) => ({ servico_id: item.id })),
+          pecas: pecas.escolhidos.map(({ item, quantidade }) => ({ peca_id: item.id, quantidade })),
+        };
         if (!dadosDoCliente.hidden) {
           corpo.cliente = { nome: dados.cliente_nome, email: dados.cliente_email, telefone: dados.cliente_telefone };
         }
@@ -101,6 +225,8 @@ export async function mostrarNovaOS(alvo) {
     dadosDoCliente,
     situacaoDoVeiculo,
     dadosDoVeiculo,
+    servicos.elemento,
+    pecas.elemento,
     areaDoAviso,
     el("div", { classe: "acoes" }, el("button", { type: "submit", classe: "primario" }, "Abrir OS"), el("a", { href: "#/quadro", classe: "botao" }, "Voltar")),
   );

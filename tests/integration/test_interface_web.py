@@ -11,6 +11,7 @@ ARQUIVOS_DAS_PAGINAS = [
     "/comum/estilo.css",
     "/oficina/oficina.js",
     "/oficina/detalhe_os.js",
+    "/oficina/nova_os.js",
     "/oficina/quadro.js",
     "/cliente/cliente.js",
 ]
