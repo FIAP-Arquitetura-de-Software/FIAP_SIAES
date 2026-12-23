@@ -4,6 +4,12 @@ Registro das alterações estruturais e arquiteturais da documentação: camadas
 
 Cada entrada traz a data, o PR, o que mudou e o motivo. As entradas mais recentes ficam no topo.
 
+## 2026-12-23 — PR da issue #215 (desenho da arquitetura e modelo C4)
+
+**O que mudou:** os níveis 2 e 3 de `docs/ddd/c4-model.md` descrevem a Fase 2. O nível 2 ganhou a migration, o Mailpit, o sistema externo do webhook e a tabela de onde cada contêiner roda (Docker Compose, Kubernetes local e AWS). O nível 3 foi dividido em um diagrama de componentes por camada, uma tabela de rotas e acesso e um diagrama dos eventos de domínio. O nível 1 recebeu o sistema externo, e a seção 6, as pastas e rotas novas. O desenho da AWS está em `docs/fase2/arquitetura.png`, com o original editável em `arquitetura.svg`.
+
+**Motivo:** cumprir a issue #215. O modelo C4 ainda descrevia a implantação da Fase 1, e o diagrama do nível 3, com todas as ligações em um só desenho, não era legível. As decisões descritas são as dos ADRs [0007](adr/0007-webhook-de-decisao-do-orcamento.md) a [0012](adr/0012-kubernetes-kustomize-e-hpa.md).
+
 ## 2026-12-22 — PR da issue #216 (collection Postman)
 
 **O que mudou:** nova pasta `docs/postman/`, com a collection da demonstração da Fase 2 e os ambientes `local` e `aws`, registrada na seção 3 do guia e em `docs/estrutura-de-pastas.md`.

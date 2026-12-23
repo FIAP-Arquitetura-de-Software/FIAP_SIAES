@@ -1,6 +1,6 @@
 # Documentação de Arquitetura de Software - Modelo C4
 
-> **Projeto:** Sistema de Gestão de Oficina Mecânica (Tech Challenge - Fase 1)  
+> **Projeto:** Sistema de Gestão de Oficina Mecânica (Tech Challenge - Fase 2)  
 > **Linguagem & Framework:** Python 3.12 / FastAPI / Uvicorn  
 > **Banco de Dados:** PostgreSQL 16  
 > **Padrão Arquitetural:** Monólito em Camadas (Layered Monolith) inspirado em Domain-Driven Design (DDD) e Clean Architecture  
@@ -42,10 +42,13 @@ flowchart TD
         Cliente["👤 Cliente\n[Pessoa]\nConsulta o status da OS em tempo real\ne aprova ou rejeita orçamentos propostos."]
     end
 
+    Integrador["🔗 Sistema externo\n[Software System]\nInforma a decisão do cliente\nsobre o orçamento."]
+
     Atendente -->|"Cadastra clientes/veículos e abre OS\n[HTTPS / REST API / JWT (Role: Atendente)]"| OficinaSystem
     Mecanico -->|"Insere diagnósticos, peças e executa OS\n[HTTPS / REST API / JWT (Role: Mecanico)]"| OficinaSystem
     Gerente -->|"Administra sistema, estoque e relatórios\n[HTTPS / REST API / JWT (Role: Gerente)]"| OficinaSystem
     Cliente -->|"Consulta status da OS (Nº OS + CPF/CNPJ)\ne aprova/rejeita orçamento [HTTPS / REST API Pública]"| OficinaSystem
+    Integrador -->|"Notifica a aprovação ou a recusa do orçamento\n[Webhook / X-API-Key]"| OficinaSystem
 ```
 
 ### Relação de Atores e Escopo de Acesso
@@ -56,44 +59,60 @@ flowchart TD
 | **Mecânico** | Autenticado (JWT - `Mecanico`) | API REST (HTTPS) | Diagnóstico técnico, inclusão de serviços/peças, cálculo de orçamento e execução da manutenção. |
 | **Gerente (Admin)** | Autenticado (JWT - `Gerente`) | API REST (HTTPS) | Acesso total administrativo (CRUD amplo), cancelamento de OS com motivo e relatórios de tempos médios. |
 | **Cliente** | Público (Sem JWT) | API REST (HTTPS) | Consulta de status em tempo real (Nº OS + CPF/CNPJ), visualização do orçamento e aprovação/rejeição. |
+| **Sistema externo** | Chave de API (`X-API-Key`) | Webhook REST | Notificação da aprovação ou da recusa do orçamento (RF-28). |
 
 ---
 
 ## 3. Nível 2: Diagrama de Contêineres (Container Diagram)
 
-O Diagrama de Contêineres detalha as unidades de implantação executáveis (contêineres Docker) que compõem a arquitetura do monólito, seus protocolos de comunicação e escolhas de tecnologia.
+O Diagrama de Contêineres detalha as unidades de implantação executáveis (contêineres Docker) que compõem a arquitetura do monólito, seus protocolos de comunicação e escolhas de tecnologia. Os contêineres são os mesmos no Docker Compose, no Kubernetes local e na AWS; o que muda é onde cada um roda.
 
 ### Diagrama de Contêineres (Mermaid)
 
 ```mermaid
 flowchart TD
-    subgraph CLIENTES ["🌐 Camada de Entrada / Clientes HTTP"]
-        BrowserLoja["💻 Interface web /oficina/ (POC) ou Swagger UI\n[Web Browser / OpenAPI]\nInterface interativa para atendimento e mecânicos."]
-        BrowserCliente["📱 Interface web /cliente/ (POC)\n[Web Browser / Mobile]\nAcompanhamento público e aprovação de orçamento."]
+    subgraph CLIENTES ["🌐 Clientes HTTP"]
+        BrowserLoja["💻 Interface web /oficina/ ou Swagger UI\n[Web Browser]\nAtendimento, oficina e gestão."]
+        BrowserCliente["📱 Interface web /cliente/\n[Web Browser / Mobile]\nAcompanhamento público e decisão do orçamento."]
+        Integrador["🔗 Sistema externo\n[Software System]\nNotifica a decisão do orçamento."]
     end
 
-    subgraph DOCKER_COMPOSE ["🐳 Docker Compose Environment"]
-        subgraph BACKEND_CONTAINER ["Contêiner: app (Python 3.12)"]
-            FastAPIApp["⚡ API Back-end Monolítica\n[Container: Python / FastAPI / Uvicorn]\nProcessa regras de negócio, autenticação JWT,\nRBAC, máquina de estados da OS e APIs REST."]
-        end
-
-        subgraph DATABASE_CONTAINER ["Contêiner: db (PostgreSQL 16)"]
-            PostgresDB[("🐘 Banco de Dados Relacional\n[Container: PostgreSQL 16]\nPersistência transacional ACID de clientes, veículos,\nserviços, estoque de peças e histórico de OSs.")]
-        end
+    subgraph SIAES ["⚙️ SIAES"]
+        FastAPIApp["⚡ API Back-end Monolítica\n[Container: Python 3.12 / FastAPI / Uvicorn]\nRegras de negócio, autenticação, RBAC,\nmáquina de estados da OS e páginas da interface web."]
+        Migration["🧱 Migration\n[Container: mesma imagem da API / Alembic]\nAplica o schema e termina, antes da subida da API."]
+        PostgresDB[("🐘 Banco de Dados Relacional\n[Container: PostgreSQL 16]\nPersistência transacional de clientes, veículos,\nserviços, estoque, OS, histórico e notificações.")]
+        Mailpit["✉️ Mailpit\n[Container: servidor SMTP de demonstração]\nRecebe os e-mails ao cliente sem entregá-los."]
     end
 
-    BrowserLoja -->|"Chamadas de API Autenticadas\n[JSON / HTTPS / Bearer JWT]"| FastAPIApp
-    BrowserCliente -->|"Consultas Públicas e Aprovação\n[JSON / HTTPS / Rate-Limited]"| FastAPIApp
-    FastAPIApp -->|"Persistência e Leitura Transacional\n[SQL / TCP Port 5432 / SQLAlchemy ORM]"| PostgresDB
+    BrowserLoja -->|"Chamadas autenticadas\n[JSON / HTTP / Bearer JWT]"| FastAPIApp
+    BrowserCliente -->|"Consulta pública e decisão do orçamento\n[JSON / HTTP / Rate-Limited]"| FastAPIApp
+    Integrador -->|"Webhook de decisão do orçamento\n[JSON / HTTP / X-API-Key]"| FastAPIApp
+    FastAPIApp -->|"Leitura e gravação\n[SQL / TCP 5432 / SQLAlchemy e asyncpg]"| PostgresDB
+    Migration -->|"alembic upgrade head\n[SQL / TCP 5432]"| PostgresDB
+    FastAPIApp -->|"E-mail de mudança de status\n[SMTP / TCP 1025]"| Mailpit
 ```
 
 ### Detalhamento dos Contêineres
 
 | Contêiner | Tecnologia | Função e Responsabilidade | Protocolos & Portas |
 | :--- | :--- | :--- | :--- |
-| **API Back-end (`app`)** | Python 3.12, FastAPI, Uvicorn | Expor endpoints RESTful, entregar as páginas estáticas da interface web na mesma origem, validar tokens JWT e permissões RBAC, executar casos de uso, orquestrar a máquina de estados da OS e sanitizar dados de entrada. | HTTP/JSON (Porta 8000) |
-| **Banco de Dados (`db`)** | PostgreSQL 16 | Armazenamento relacional persistente com suporte a transações ACID, garantindo integridade referencial e baixa atômica de estoque. | SQL/TCP (Porta 5432) |
-| **Orquestrador Local** | Docker Compose v2 | Orquestra e inicializa os contêineres `app` e `db` em rede isolada para execução local determinística. | Docker Network |
+| **API Back-end** | Python 3.12, FastAPI, Uvicorn | Expor endpoints RESTful, entregar as páginas estáticas da interface web na mesma origem, validar tokens JWT, permissões RBAC e a chave do webhook, executar casos de uso, orquestrar a máquina de estados da OS e enviar o e-mail de mudança de status. | HTTP/JSON (Porta 8000) |
+| **Migration** | Mesma imagem da API, Alembic | Aplicar o schema do banco com `alembic upgrade head` e terminar, antes da subida da API (ADR 0012). | SQL/TCP (Porta 5432) |
+| **Banco de Dados** | PostgreSQL 16 | Armazenamento relacional persistente com suporte a transações ACID, garantindo integridade referencial e baixa atômica de estoque. | SQL/TCP (Porta 5432) |
+| **Mailpit** | Mailpit | Receber os e-mails ao cliente e mostrá-los em uma interface web, sem entregá-los (ADR 0008). | SMTP (Porta 1025) e HTTP (Porta 8025) |
+
+### Onde Cada Contêiner Roda
+
+| Contêiner | Docker Compose | Kubernetes local (`k8s/overlays/local`) | AWS (`k8s/overlays/aws` e `infra/`) |
+| :--- | :--- | :--- | :--- |
+| **API Back-end** | Serviço `app` | Deployment `api`, com HPA de 2 a 6 réplicas | O mesmo Deployment e HPA no EKS, com a imagem do ECR e exposto por um Load Balancer |
+| **Migration** | Serviço `migration` | Job `migration` | Job `migration`, executado pelo CD antes da API |
+| **Banco de Dados** | Serviço `db` | StatefulSet `postgres` | Amazon RDS, em subnets privadas |
+| **Mailpit** | Serviço `mailpit` | Deployment `mailpit`, sem acesso externo | Deployment `mailpit`, sem acesso externo |
+
+Os recursos da AWS e a entrega pelo GitHub Actions estão no [desenho da arquitetura](../fase2/arquitetura.png):
+
+![Desenho da arquitetura na AWS](../fase2/arquitetura.png)
 
 ---
 
@@ -105,116 +124,87 @@ O Diagrama de Componentes descreve a organização interna do contêiner da apli
 
 ```mermaid
 flowchart TD
-    subgraph API_LAYER ["1. Camada de Apresentação / Entrada (src/presentation/)"]
-        RouterAutenticacao["🔐 routers/autenticacao.py\nRota pública de login e emissão do JWT."]
-        RouterOS["🛠️ routers/ordens_servico.py\nRotas administrativas de OS (Criar, Listar, Transicionar)."]
-        RouterClientes["👤 routers/clientes.py\nRotas de CRUD de Clientes."]
-        RouterVeiculos["🚗 routers/veiculos.py\nRotas de CRUD de Veículos."]
-        RouterUsuarios["👥 routers/usuarios.py\nRotas de gestão de usuários, só do Gerente."]
-        RouterServicos["🔧 routers/servicos.py\nRotas do catálogo de serviços."]
-        RouterEstoque["📦 routers/pecas.py\nRotas de gestão de peças, reposição e ajuste do estoque."]
-        RouterAcompanhamento["📲 routers/acompanhamento_publico.py\nRota desautenticada de consulta por número da OS e CPF/CNPJ."]
-        
-        Dependencies["🛡️ middlewares/dependencies.py\nobter_usuario_autenticado e exigir_perfis validam o token Bearer\ne a claim 'role' (Atendente, Mecanico, Gerente)."]
-        RateLimit["⚡ middlewares/rate_limit.py\nlimiter do SlowAPI nas rotas públicas contra força bruta."]
-        InterfaceWeb["🖥️ middlewares/interface_web.py
-Entrega as páginas de web/ (/oficina/ e /cliente/)
-com CSP e cabeçalhos de segurança; as páginas chamam a API."]
-        Controllers["🔀 controllers/\nConverte schemas de entrada em DTOs/VOs e chama os casos de uso."]
-        Presenters["🎨 presenters/\nConverte DTOs de saída nos schemas HTTP de resposta."]
+    subgraph API_LAYER ["1. Apresentação (src/presentation/)"]
+        InterfaceWeb["🖥️ middlewares/interface_web.py\nPáginas de web/ (/oficina/ e /cliente/)\ncom CSP e cabeçalhos de segurança."]
+        Guardas["🛡️ middlewares/dependencies.py e rate_limit.py\nJWT e perfil, chave X-API-Key do webhook\ne limite de requisições das rotas públicas."]
+        Routers["🛣️ routers/\nUm arquivo por recurso (tabela abaixo)."]
+        Controllers["🔀 controllers/\nConverte a requisição em DTO ou VO."]
+        Presenters["🎨 presenters/\nConverte o DTO de saída na resposta HTTP."]
+        Aviso["✉️ AvisoAoCliente (container.py)\nAgenda o e-mail para depois da resposta."]
     end
 
-    subgraph APPLICATION ["2. Camada de Aplicação (src/application/)"]
-        DTOs["📄 dtos/\nDTOs imutáveis de entrada e saída (um arquivo por recurso)."]
-        CriarOS["⚙️ CriarOS"]
-        AtribuirMecanico["⚙️ AtribuirMecanico"]
-        FinalizarOrcamento["⚙️ FinalizarOrcamento"]
-        CancelarOS["⚙️ CancelarOS"]
-        AprovarOrcamento["⚙️ AprovarOrcamento"]
-        RejeitarOrcamento["⚙️ RejeitarOrcamento"]
-        IniciarExecucao["⚙️ IniciarExecucao"]
-        ConsultarOSPublica["⚙️ ConsultarOSPublica"]
-        LocalizarOSDoTitular["⚙️ LocalizarOSDoTitular\nNúmero da OS + CPF/CNPJ do titular."]
-        
-        Ports["🔌 Portas de Serviço (application/ports/)\nTokenService, PasswordHasher,\nUnidadeDeTrabalho, VerificadorDoBanco"]
-        EventDispatcher["⚡ EventDispatcher (In-Memory)\nBarramento síncrono para eventos de domínio."]
-        ReservaHandler["📦 ReservaPecasHandler\nEscuta OrcamentoFinalizadoEvent e reserva as peças da OS."]
-        EstornoHandler["📦 EstornoReservasHandler\nEscuta OSCanceladaEvent e estorna as reservas da OS."]
-        EstoqueHandler["📦 BaixaEstoqueHandler\nEscuta ExecucaoIniciadaEvent e efetua a baixa das peças reservadas."]
-        AlocacaoHandler["📦 AlocacaoPecasPendentesHandler\nEscuta SaldoPecaAtualizadoEvent, aloca o saldo às OS pendentes\ne libera as OS sem pendência."]
+    subgraph APPLICATION ["2. Aplicação (src/application/)"]
+        UseCases["⚙️ use_cases/\nUm arquivo por caso de uso,\ncom entrada e saída em dtos/."]
+        EventDispatcher["⚡ EventDispatcher e handlers/\nReagem aos eventos na mesma transação."]
+        Ports["🔌 ports/\nTokenService, PasswordHasher, UnidadeDeTrabalho,\nVerificadorDoBanco, NotificadorDeStatus."]
     end
 
-    subgraph DOMAIN ["3. Camada de Domínio (src/domain/ - Pure Python Dataclasses)"]
-        AggOS[("🟩 Agregado: OrdemServico\nEntidade-raiz com regras da máquina de estados.")]
-        AggEstoque[("🟩 Agregado: EstoquePeca\nEntidade com controle quantitativo.")]
-        Entities["👤 Entidades\nCliente, Veiculo, Usuario, Servico, Peca."]
-        VOs["💎 Value Objects\nDocumento, CPF, CNPJ, Placa, Valor, NumeroOS, Orcamento,\nStatusOS, PerfilUsuario, OrigemTransicao."]
-        DomainEvents["🟧 Eventos de Domínio\nOrcamentoFinalizadoEvent, OSCanceladaEvent,\nExecucaoIniciadaEvent, SaldoPecaAtualizadoEvent."]
-        Repositories["🔌 Portas de Repositório (ABCs)\nOrdemServicoRepository, EstoqueRepository, UsuarioRepository,\nClienteRepository, VeiculoRepository, ServicoRepository,\nPecaRepository."]
+    subgraph DOMAIN ["3. Domínio (src/domain/, Python puro)"]
+        Agregados["🟩 Agregados OrdemServico e EstoquePeca\nMáquina de estados e controle do saldo."]
+        Entities["👤 Demais entidades, objetos de valor e eventos"]
+        Repositories["🔌 repositories/\nPortas de repositório (ABCs)."]
     end
 
-    subgraph INFRASTRUCTURE ["4. Camada de Infraestrutura (src/infrastructure/)"]
-        PgOSRepo["🐘 PostgresOrdemServicoRepository\nImplementação concreta SQLAlchemy."]
-        PgEstoqueRepo["🐘 PostgresEstoqueRepository\nImplementação concreta SQLAlchemy com Lock."]
-        PgCadastroRepo["🐘 PostgresClienteRepository, PostgresVeiculoRepository\nImplementações concretas SQLAlchemy."]
-        JwtTokenService["🔐 JwtTokenService\nImplementação de TokenService com PyJWT."]
-        BcryptHasher["🔐 BcryptPasswordHasher\nImplementação de PasswordHasher."]
-        PgDatabase["🐘 SQLAlchemy Session / Postgres Driver"]
+    subgraph INFRASTRUCTURE ["4. Infraestrutura (src/infrastructure/)"]
+        Tecnicos["🔐 security/ e notificacoes/\nJwtTokenService, BcryptPasswordHasher\ne SmtpNotificadorDeStatus."]
+        PgDatabase["🐘 database/\nEngine, sessão, unidade de trabalho e modelos."]
+        PgRepos["🐘 repositories/\nRepositórios PostgreSQL com SQLAlchemy."]
     end
 
-    Dependencies --> RouterOS
-    Dependencies --> RouterClientes
-    Dependencies --> RouterVeiculos
-    Dependencies --> RouterEstoque
-    Dependencies --> RouterUsuarios
-    Dependencies --> RouterServicos
-    RateLimit --> RouterAcompanhamento
-    
-    RouterOS --> CriarOS
-    RouterOS --> AtribuirMecanico
-    RouterOS --> FinalizarOrcamento
-    RouterOS --> IniciarExecucao
-    RouterAcompanhamento --> AprovarOrcamento
-    RouterAcompanhamento --> RejeitarOrcamento
-    RejeitarOrcamento --> LocalizarOSDoTitular
-    RejeitarOrcamento --> AggOS
-    RejeitarOrcamento --> EventDispatcher
-    RouterAcompanhamento --> ConsultarOSPublica
-    ConsultarOSPublica --> LocalizarOSDoTitular
-    AprovarOrcamento --> LocalizarOSDoTitular
-    LocalizarOSDoTitular --> Repositories
-    
-    AprovarOrcamento --> AggOS
-    IniciarExecucao --> AggOS
-    FinalizarOrcamento --> EventDispatcher
-    IniciarExecucao --> EventDispatcher
-    AggOS -.->|emite| DomainEvents
-    AggEstoque -.->|emite| DomainEvents
-    EventDispatcher -->|OrcamentoFinalizadoEvent| ReservaHandler
-    EventDispatcher -->|OSCanceladaEvent| EstornoHandler
-    EventDispatcher -->|ExecucaoIniciadaEvent| EstoqueHandler
-    EventDispatcher -->|SaldoPecaAtualizadoEvent| AlocacaoHandler
-    ReservaHandler --> AggEstoque
-    ReservaHandler --> AggOS
-    EstornoHandler --> AggEstoque
-    EstoqueHandler --> AggEstoque
-    AlocacaoHandler --> AggEstoque
-    AlocacaoHandler --> AggOS
-    ReservaHandler --> Repositories
-    EstornoHandler --> Repositories
-    EstoqueHandler --> Repositories
-    AlocacaoHandler --> Repositories
-    
-    CriarOS --> Repositories
-    AprovarOrcamento --> Repositories
-    
-    JwtTokenService -.->|Implementa| Ports
-    BcryptHasher -.->|Implementa| Ports
-    PgOSRepo -.->|Implementa| Repositories
-    PgEstoqueRepo -.->|Implementa| Repositories
-    PgOSRepo --> PgDatabase
-    PgEstoqueRepo --> PgDatabase
+    InterfaceWeb -->|chama a API| Guardas
+    Guardas --> Routers
+    Routers --> Controllers
+    Controllers --> UseCases
+    Controllers --> Presenters
+    Controllers --> Aviso
+    Aviso --> UseCases
+    UseCases --> EventDispatcher
+    UseCases --> Ports
+    UseCases --> Agregados
+    UseCases --> Repositories
+    EventDispatcher --> Agregados
+    EventDispatcher --> Repositories
+    Agregados --> Entities
+    Tecnicos -.->|implementa| Ports
+    PgDatabase -.->|implementa| Ports
+    PgRepos -.->|implementa| Repositories
+    PgRepos --> PgDatabase
 ```
+
+### Rotas e Acesso
+
+| Arquivo em `routers/` | Função | Acesso |
+| :--- | :--- | :--- |
+| `autenticacao.py` | Login e emissão do JWT | Público |
+| `ordens_servico.py` | Abertura, listagem, itens, orçamento e transições da OS | JWT, conforme o perfil |
+| `clientes.py`, `veiculos.py`, `servicos.py` e `pecas.py` | Cadastros e estoque | JWT, conforme o perfil |
+| `usuarios.py` e `relatorios.py` | Gestão de usuários e relatório de tempos médios | JWT, só Gerente |
+| `acompanhamento_publico.py` | Consulta, aprovação e rejeição pelo cliente | Número da OS e CPF/CNPJ, com limite de requisições |
+| `webhooks.py` | Decisão do orçamento por sistema externo | Chave `X-API-Key` |
+| `saude.py` | `/health`, usada pelas probes do Kubernetes | Público |
+
+### Fluxo dos Eventos de Domínio
+
+```mermaid
+flowchart LR
+    FinalizarOrcamento["⚙️ FinalizarOrcamento"]
+    Cancelamento["⚙️ CancelarOS, RejeitarOrcamento,\nRejeitarOrcamentoNoBalcao e\nDecidirOrcamentoPorNotificacao (recusa)"]
+    IniciarExecucao["⚙️ IniciarExecucao"]
+    Reposicao["⚙️ ReporPeca e\nAjustarQuantidadeFisicaDaPeca"]
+
+    ReservaHandler["📦 ReservaPecasHandler\nReserva as peças da OS."]
+    EstornoHandler["📦 EstornoReservasHandler\nDevolve as reservas ao saldo."]
+    BaixaHandler["📦 BaixaEstoqueHandler\nDá baixa nas peças reservadas."]
+    AlocacaoHandler["📦 AlocacaoPecasPendentesHandler\nAloca o saldo à OS mais antiga\ne libera a OS sem pendência."]
+
+    FinalizarOrcamento -->|OrcamentoFinalizadoEvent| ReservaHandler
+    Cancelamento -->|OSCanceladaEvent| EstornoHandler
+    IniciarExecucao -->|ExecucaoIniciadaEvent| BaixaHandler
+    Reposicao -->|SaldoPecaAtualizadoEvent| AlocacaoHandler
+    EstornoHandler -->|SaldoPecaAtualizadoEvent| AlocacaoHandler
+```
+
+Os agregados emitem os eventos, e o `EventDispatcher` os entrega aos handlers dentro da mesma transação (RNF-08). O `StatusOSAlteradoEvent` fica fora desse fluxo: ele só é tratado depois da confirmação da transação, por `AvisoAoCliente` e `NotificarClienteDaMudancaDeStatus`, para uma falha no e-mail não desfazer a mudança de status (ADR 0008).
 
 ---
 
@@ -530,14 +520,14 @@ src/
 │   ├── container.py               # Montagem das dependências (único ponto que importa infrastructure)
 │   ├── controllers/               # Conversão do schema de entrada em DTO/VO de entrada (ADR 0002)
 │   ├── presenters/                # Conversão do DTO de saída no schema HTTP de resposta (ADR 0002)
-│   ├── routers/                   # Routers FastAPI, um arquivo por recurso (autenticacao, usuarios, clientes, veiculos, servicos, pecas, ordens_servico, acompanhamento_publico, saude)
+│   ├── routers/                   # Routers FastAPI, um arquivo por recurso (autenticacao, usuarios, clientes, veiculos, servicos, pecas, ordens_servico, acompanhamento_publico, relatorios, webhooks, saude)
 │   ├── middlewares/               # JWT Auth & Rate Limiting Guards (Depends / Security), tratamento de erros e entrega da interface web
 │   ├── schemas/                   # Pydantic DTOs, um arquivo por recurso (Validação de Entrada/Saída HTTP)
 │   └── web/                       # Interface web (POC): páginas estáticas da Frente da Loja (oficina/) e da Frente do Cliente (cliente/)
 ├── application/                   # Nível 3 (Camada de Aplicação & Casos de Uso)
 │   ├── dtos/                      # DTOs imutáveis de entrada e saída, um arquivo por recurso (ADR 0002)
 │   ├── use_cases/                 # Serviços de Orquestração (CriarOS, AprovarOrcamento, AutenticarUsuario)
-│   ├── ports/                     # Interfaces Abstratas de Serviços (TokenService, PasswordHasher)
+│   ├── ports/                     # Interfaces Abstratas de Serviços (TokenService, PasswordHasher, NotificadorDeStatus)
 │   ├── events/                    # Event Dispatcher In-Memory
 │   └── handlers/                  # Event Handlers (ReservaPecasHandler, EstornoReservasHandler, BaixaEstoqueHandler, AlocacaoPecasPendentesHandler)
 ├── domain/                        # Nível 4 (Núcleo Puro de Negócio em Python Dataclasses)
@@ -548,6 +538,7 @@ src/
 └── infrastructure/                # Nível 3 (Adaptadores I/O & Infraestrutura)
     ├── config.py                  # Leitura e validação das variáveis de ambiente (pydantic-settings)
     ├── database/                  # Engine SQLAlchemy, Sessions, Unidade de Trabalho e Modelos do ORM
+    ├── notificacoes/              # Envio do e-mail de mudança de status (SmtpNotificadorDeStatus)
     ├── repositories/              # Implementações Concretas com SQLAlchemy (Postgres)
     └── security/                  # Implementações Concretas de Segurança (JwtTokenService com PyJWT, BcryptPasswordHasher com bcrypt)
 ```

@@ -160,6 +160,8 @@ flowchart TB
     ECR -->|imagem| EKS
 ```
 
+O desenho completo, com o CI/CD, está em imagem: [`docs/fase2/arquitetura.png`](docs/fase2/arquitetura.png).
+
 O RDS só aceita conexões do cluster e não tem acesso público. Os recursos, as variáveis e o custo por hora estão em [`infra/README.md`](infra/README.md).
 
 ### Fluxo de deploy
