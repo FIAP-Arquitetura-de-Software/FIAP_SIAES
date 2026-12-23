@@ -12,6 +12,7 @@ O JavaScript das telas não tem teste automático (guia, seção 8.1, decisão "
    ```
 
 2. Abra http://localhost:8000/oficina/ e entre com o usuário indicado em cada passo.
+3. Para os passos 36 a 42, abra também o Mailpit, em http://localhost:8025, que recebe os e-mails ao cliente. No `.env`, o `URL_PUBLICA` é `http://localhost:8000`.
 
 ## Quadro de OS (RF-14, ADR 0005 e ADR 0013)
 
@@ -70,6 +71,20 @@ Os passos usam as OS geradas no passo 6. "Quadro sem filtros" significa formulá
 | 34 | Abrir uma OS sem nenhum item | A OS nasce em Recebida, sem serviços nem peças |
 | 35 | Com 375 px de largura, incluir todos os serviços e todas as peças | "Nenhum outro item disponível no catálogo." e tela sem rolagem horizontal |
 
+## E-mail de status e página do cliente (RF-29, RF-25 e RF-26, ADR 0008)
+
+Os passos usam duas OS dos dados de demonstração: a de Carla Mendes (placa `CDE3F45`, CPF `390.533.447-05`), em diagnóstico, e a da Transportes Rápidos Ltda (placa `FRT5G67`, CNPJ `11.222.333/0001-81`), que aguarda execução. A página do cliente aceita 10 requisições por minuto (RNF-05); se o aviso de muitas consultas aparecer, espere o tempo indicado.
+
+| # | Passo | Resultado esperado |
+| :-- | :-- | :-- |
+| 36 | Como Mecânico, concluir o orçamento da OS de Carla e abrir o Mailpit | E-mail "Orçamento aguardando aprovação" para `carla@exemplo.com`, com o número da OS, o valor de R$ 165,00 e o link de acompanhamento, sem o CPF |
+| 37 | Clicar no link do e-mail | A página do cliente abre com o número da OS preenchido e o cursor no CPF/CNPJ; o endereço traz só o número, depois do `#` |
+| 38 | Consultar com o CPF de outro cliente (`529.982.247-25`) e depois com o de Carla | Primeiro, "Não encontramos uma OS com esse número e esse CPF/CNPJ."; depois, Aguardando aprovação, com o mesmo valor do e-mail e os botões de aprovar e rejeitar |
+| 39 | Aprovar o orçamento e voltar ao Mailpit | "Orçamento aprovado. Obrigado!" e Aguardando execução, sem os botões de decisão; nenhum e-mail novo |
+| 40 | Como Mecânico, iniciar a execução e concluir a manutenção; depois de cada ação, abrir o link do e-mail novo e consultar | E-mails "Serviço em execução", com a estimativa de entrega, e "Veículo pronto para retirada"; a página mostra Em execução e depois Finalizada, sem botões de decisão |
+| 41 | Como Gerente, cancelar a OS da Transportes Rápidos com um motivo, abrir o link do e-mail e consultar com o CNPJ | E-mail "Ordem de serviço cancelada" com o motivo; a página mostra Cancelada, sem previsão de entrega e sem botões de decisão |
+| 42 | Com 375 px de largura, abrir o link do e-mail e consultar | Formulário e acompanhamento sem rolagem horizontal |
+
 ## Execuções
 
 | Data | Commit | Ambiente | Resultado |
@@ -77,3 +92,4 @@ Os passos usam as OS geradas no passo 6. "Quadro sem filtros" significa formulá
 | 16/12/2026 | `6b48981` | Docker Compose em banco vazio, com 182 OS em andamento a partir do passo 6, no navegador integrado do Claude (Chromium) | Passos 1 a 23 aprovados. Os cliques e o preenchimento foram feitos por script na página; os cancelamentos do passo 10, por chamadas à API; e a rede lenta do passo 12, por atraso das respostas no script |
 | 16/12/2026 | `ae54914` | Docker Compose em banco vazio, com 101 OS em andamento, no navegador integrado do Claude (Chromium) | Passos 24 a 28 aprovados; os passos 1 a 23 não foram repetidos. Os cliques, o preenchimento e as alterações do token foram feitos por script na página, e a rede lenta do passo 27, por atraso da resposta no script |
 | 22/12/2026 | Issue #224 | Uvicorn local e PostgreSQL 16 em banco vazio, com os dados de demonstração, no navegador integrado do Claude (Chromium) | Passos 29 a 35 aprovados, e também o 14 e o 15. Os demais não foram repetidos. Os cliques e o preenchimento foram feitos por script na página, e a exclusão do passo 32, por chamada à API |
+| 23/12/2026 | Issue #225, sobre o commit `5e75a36` | Docker Compose em banco vazio, com os dados de demonstração e o Mailpit, no navegador integrado do Claude (Chromium) | Passos 36 a 42 aprovados; os passos 1 a 35 não foram repetidos. A consulta "Em execução" do passo 40 foi feita com a OS de Ana Souza, aprovada no balcão pelo Gerente. Os cliques e o preenchimento foram feitos por script na página |
